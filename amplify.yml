@@ -1,0 +1,18 @@
+# AWS Amplify Hosting 빌드 설정 (결정사항 Q12)
+# 처음 npm install 할 때 생기는 package-lock.json 을 꼭 함께 커밋해 주세요. (npm ci 가 사용해요)
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: dist
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - node_modules/**/*

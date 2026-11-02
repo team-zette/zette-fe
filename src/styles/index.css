@@ -1,0 +1,150 @@
+@import 'tailwindcss';
+
+/*
+ * 제때 디자인 토큰 — Figma '디자인 시스템' 페이지와 1:1로 맞춘 값이에요.
+ * Figma 이름 ↔ 코드 클래스 대응표는 README.md의 '디자인 토큰' 절을 보세요.
+ * 기본 Tailwind 색상(red-500 등)은 꺼 두었어요. 여기 정의한 색만 쓸 수 있어요.
+ */
+@theme {
+  /* ── 글꼴 ─────────────────────────────── */
+  --font-heading: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ── 색상 ─────────────────────────────── */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* bg/ */
+  --color-canvas: #eef5f3; /* bg/default */
+  --color-surface: #ffffff; /* bg/card */
+  --color-surface-soft: #f7fbfa; /* bg/soft */
+  --color-sidebar-raised: #3b5550; /* bg/sidebar-raised */
+
+  /* text/ */
+  --color-ink: #1f2e2b; /* text/primary (사이드바 배경으로도 사용) */
+  --color-ink-2: #607370; /* text/secondary */
+  --color-ink-3: #8a9c99; /* text/tertiary — placeholder·비활성 전용 */
+  --color-ink-disabled: #c3d0cd; /* text/disabled */
+  --color-on-dark: #eaf3f1; /* text/on-dark */
+  --color-on-accent: #3a2600; /* text/on-accent */
+
+  /* border/ */
+  --color-line: #dce8e5; /* border/default */
+  --color-line-strong: #c9dcd7; /* border/strong */
+
+  /* brand/ */
+  --color-brand: #0d7f6c; /* brand/teal */
+  --color-brand-dark: #0b6d5d; /* brand/teal-dark */
+  --color-brand-soft: #d7efea; /* brand/teal-soft */
+
+  /* status/ */
+  --color-review: #ffb547; /* status/review */
+  --color-review-soft: #fff1d9; /* status/review-soft */
+  --color-review-ink: #8a5300; /* status/review-text */
+  --color-reconfirm-soft: #e3ecfb; /* status/reconfirm-soft */
+  --color-reconfirm-ink: #27509e; /* status/reconfirm-text */
+  --color-error: #b53b31; /* status/error */
+  --color-error-soft: #fbe7e4; /* status/error-soft */
+  --color-excluded: #edf1f0; /* status/excluded */
+
+  /* state/ (hover) */
+  --color-hover-primary: #34473f; /* state/primary-hover */
+  --color-hover-danger: #9e3229; /* state/danger-hover */
+
+  /* chart/ · overlay/ · highlight/ */
+  --color-chart-fail: #e0762e; /* chart/fail */
+  --color-overlay-dim: rgb(22 38 35 / 0.48); /* overlay/dim */
+  --color-on-dark-hover: rgb(255 255 255 / 0.1); /* overlay/on-dark-hover */
+  --color-on-dark-track: rgb(255 255 255 / 0.25); /* overlay/on-dark-track */
+  --color-highlight: rgb(255 181 71 / 0.45); /* highlight/evidence */
+
+  /* ── 모서리 (radius/) ─────────────────── */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+
+  /* ── 그림자 (shadow/) — 카드에는 쓰지 않아요 ── */
+  --shadow-sm: 0 4px 14px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 12px 32px rgb(0 0 0 / 0.16);
+  --shadow-lg: 0 30px 80px rgb(0 0 0 / 0.3);
+
+  /* 간격(space/)은 Tailwind 기본 4px 단위를 그대로 써요.
+     space/4 = 1, space/8 = 2, space/12 = 3, space/16 = 4, space/24 = 6, space/32 = 8
+     예) gap-4 = 16px, p-6 = 24px */
+}
+
+/* ── 글자 스타일 (Figma Text styles와 같은 이름) ── */
+@utility type-display {
+  font-family: var(--font-heading);
+  font-size: 48px;
+  line-height: 58px;
+}
+@utility type-heading-26 {
+  font-family: var(--font-heading);
+  font-size: 26px;
+  line-height: 34px;
+}
+@utility type-heading-20 {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  line-height: 28px;
+}
+@utility type-heading-17 {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  line-height: 24px;
+}
+@utility type-button-md {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  line-height: 20px;
+}
+@utility type-button-sm {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  line-height: 18px;
+}
+@utility type-body-15 {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 24px;
+}
+@utility type-body-14 {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 22px;
+}
+@utility type-body-13 {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 20px;
+}
+@utility type-caption {
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 18px;
+}
+@utility type-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply type-body-15 bg-canvas text-ink antialiased;
+  }
+  /* 근거 문장 형광펜: <mark>공고일 현재</mark> */
+  mark {
+    @apply bg-highlight rounded-[3px] px-0.5 text-inherit;
+  }
+}
