@@ -3,6 +3,8 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { ChecklistRow } from '@/components/checklist/ChecklistRow'
 import { ProgressRing } from '@/components/checklist/ProgressRing'
 import { formatPeriod } from '@/lib/format'
+import { SquareCheck } from 'lucide-react'
+
 
 /** 기능 4.1 · Figma 「체크리스트 화면 v1」 */
 type Group = 'documents' | 'todo'
@@ -95,6 +97,7 @@ export function ChecklistPage() {
 
       <div className="flex min-w-0 flex-1 flex-col gap-4 px-7 pt-[22px]">
         <div className="flex items-start justify-between gap-4">
+
           <PageHeader
             crumb="체크리스트 > 청년 월세 지원 모집 공고"
             title="월세 지원, 이렇게 준비해요"
@@ -110,6 +113,13 @@ export function ChecklistPage() {
           </div>
         </div>
 
+        <div className="flex items-center gap-2 rounded-md bg-surface px-3.5 py-2.5">
+        <SquareCheck aria-hidden className="size-4 shrink-0 text-brand" />
+        <p className="min-w-0 flex-1 type-body-13 text-ink-2">
+          9.30 확정한 분석 결과로 만든 목록이에요. 같은 결과로 다시 만들면 이 목록이
+          열려요.
+        </p>
+      </div>
         {groups.map((g) => {
           const rows = items.filter((i) => i.group === g.key)
           if (rows.length === 0) return null
