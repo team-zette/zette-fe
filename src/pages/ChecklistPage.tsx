@@ -9,16 +9,23 @@ const initialDocs = [
   { id: 'd3', title: '신청서(서식 1) 작성', done: false },
 ]
 
+type RowMode = { id: string; kind: 'edit' | 'delete' } | null
+
 export function ChecklistPage() {
   const [docs, setDocs] = useState(initialDocs)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [mode, setMode] = useState<RowMode>(null)
 
   const toggle = (id: string, done: boolean) =>
     setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, done } : d)))
 
   const save = (id: string, title: string) => {
     setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, title } : d)))
-    setEditingId(null)
+    setMode(null)
+  }
+
+  const remove = (id: string) => {
+    setDocs((prev) => prev.filter((d) => d.id !== id))
+    setMode(null)
   }
 
   return (
@@ -42,11 +49,14 @@ export function ChecklistPage() {
                 title={d.title}
                 source="분석 결과 · 제출 서류"
                 done={d.done}
-                editing={editingId === d.id}
+                editing={mode?.id === d.id && mode.kind === 'edit'}
+                deleting={mode?.id === d.id && mode.kind === 'delete'}
                 onToggle={(done) => toggle(d.id, done)}
-                onEdit={() => setEditingId(d.id)}
+                onEdit={() => setMode({ id: d.id, kind: 'edit' })}
+                onDelete={() => setMode({ id: d.id, kind: 'delete' })}
                 onSave={(title) => save(d.id, title)}
-                onCancel={() => setEditingId(null)}
+                onCancel={() => setMode(null)}
+                onConfirmDelete={() => remove(d.id)}
               />
             ))}
           </div>
