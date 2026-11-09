@@ -8,7 +8,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { SchedulePage } from '@/pages/SchedulePage'
-import { UploadPage } from '@/pages/UploadPage'
+import { UploadPage } from '@/pages/upload/UploadPage'
 import { MembersPage } from '@/pages/admin/MembersPage'
 import { StatsPage } from '@/pages/admin/StatsPage'
 

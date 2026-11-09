@@ -60,6 +60,14 @@ export function formatDate(input: DateInput, now: DateInput = new Date()): strin
   return d.year === thisYear ? md : `${d.year}.${md}`
 }
 
+/** 9.30 — 요일 없이 짧게. 올해가 아니면 2027.1.5 */
+export function formatShortDate(input: DateInput, now: DateInput = new Date()): string {
+  const d = kstParts(input)
+  const thisYear = kstParts(now).year
+  const md = `${d.month}.${d.day}`
+  return d.year === thisYear ? md : `${d.year}.${md}`
+}
+
 /** 18:00 */
 export function formatTime(input: DateInput): string {
   const d = kstParts(input)
@@ -72,7 +80,11 @@ export function formatDateTime(input: DateInput, now: DateInput = new Date()): s
 }
 
 /** 10.5(월) – 10.16(금) */
-export function formatPeriod(start: DateInput, end: DateInput, now: DateInput = new Date()): string {
+export function formatPeriod(
+  start: DateInput,
+  end: DateInput,
+  now: DateInput = new Date(),
+): string {
   return `${formatDate(start, now)} – ${formatDate(end, now)}`
 }
 
