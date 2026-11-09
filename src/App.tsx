@@ -26,7 +26,7 @@ import { StatsPage } from '@/pages/admin/StatsPage'
  *
  * TODO: 로그인 여부에 따라 /login 으로 보내는 보호 라우트는 인증 API 연결 후 추가
  */
-export default function App() {
+export function App() {
   return (
     <BrowserRouter>
       <Routes>
