@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { AnalyzingPage } from '@/pages/AnalyzingPage'
+import { AnalyzingPage } from '@/pages/analyzing/AnalyzingPage'
 import { ChecklistPage } from '@/pages/ChecklistPage'
 import { DesignSystemPage } from '@/pages/DesignSystemPage'
 import { DocumentsPage } from '@/pages/DocumentsPage'
