@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { SquareCheck } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { ChecklistRow } from '@/components/checklist/ChecklistRow'
-import { ChecklistListItem } from '@/components/checklist/ChecklistListItem'
-import { ProgressRing } from '@/components/checklist/ProgressRing'
-import { formatPeriod } from '@/lib/format'
+import { ChecklistRow } from './ChecklistRow'
+import { ChecklistListItem } from './ChecklistListItem'
+import { ProgressRing } from './ProgressRing'
 
 /** 기능 4.1 · Figma 「체크리스트 화면 v1」 */
 
@@ -62,10 +61,9 @@ const initialLists: Checklist[] = [
         id: 't1',
         group: 'todo',
         title: '○○시 청년포털에서 온라인 신청',
-        source: `분석 결과 · 신청 방법 · ${formatPeriod(
+        source: `분석 결과 · 신청 방법 · ${periodLabel(
           '2026-10-05T09:00:00+09:00',
           '2026-10-16T18:00:00+09:00',
-          NOW,
         )}`,
         done: false,
       },
@@ -133,6 +131,17 @@ function daysUntil(target: string, now: string): number {
 function shortDate(iso: string): string {
   const [, m, d] = toKstDay(iso).split('-')
   return `${Number(m)}.${Number(d)}`
+}
+
+/** '10.5 – 10.16 18:00' (신청 기간 표기) */
+function periodLabel(start: string, end: string): string {
+  const endTime = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(end))
+  return `${shortDate(start)} – ${shortDate(end)} ${endTime}`
 }
 
 /** 'D-16' · 'D-day' · 'D+3' */

@@ -1,4 +1,3 @@
-/** Figma: Progress Ring — 46 × 46, 두께 6, 12시 방향에서 시계 방향 */
 export interface ProgressRingProps {
   /** 0–100 */
   value: number

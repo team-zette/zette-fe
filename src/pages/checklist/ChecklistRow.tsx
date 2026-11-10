@@ -60,7 +60,7 @@ export function ChecklistRow(props: ChecklistRowProps) {
   )
 }
 
-/** 편집에 들어갈 때마다 새로 마운트돼서 draft가 항상 현재 제목에서 시작해요 */
+/** 편집에 들어갈 때마다 새로 마운트돼서 draft가 항상 현재 제목에서 시작하도록 */
 function EditingRow({ title, done, onToggle, onSave, onCancel }: ChecklistRowProps) {
   const [draft, setDraft] = useState(title)
   const trimmed = draft.trim()
