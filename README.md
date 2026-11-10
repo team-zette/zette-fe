@@ -157,11 +157,13 @@ Figma 스타일 이름을 클래스로 쓰면 `bg-bg-default`처럼 어색해져
 - **색·크기 값 직접 쓰기 금지:** `#0D7F6C`, `text-[15px]` 대신 토큰 클래스를 써요. 꼭 필요하면 `index.css`에 토큰을 먼저 추가해요.
 - **import 경로:** `@/` 는 `src/` 를 뜻해요. `import { Button } from '@/components/ui'`
 
-## 브랜치 · 커밋 (제안 — 팀에서 확정해 주세요)
+## 협업 규칙
 
-- `main`: 배포되는 코드. 직접 올리지 않고 Pull Request로만 합쳐요.
-- 작업 브랜치: `feature/2.1-upload-dropzone`처럼 `feature/기능ID-설명`
-- 커밋 메시지: `feat: 업로드 드롭존 추가`, `fix: 배지 줄바꿈 수정`, `style: 버튼 hover 색 변경`
+커밋·브랜치·이슈·PR·네이밍 규칙은 **[CONTRIBUTING.md](./CONTRIBUTING.md)** 에 있어요.
+
+- 작업 브랜치는 `develop`에서 만들고, PR도 `develop`으로 보내요. (`main`은 배포용)
+- 브랜치: `feat/login-12` · 커밋: `feat: 로그인 페이지 구현 (#12)`
+- 이슈·PR을 새로 만들면 템플릿이 자동으로 채워져요. (`.github/`)
 
 ---
 
