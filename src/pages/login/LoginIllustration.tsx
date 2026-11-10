@@ -1,4 +1,4 @@
-import { FlowArrow } from '@/components/login/FlowArrow'
+import { FlowArrow } from './FlowArrow'   
 
 export function LoginIllustration() {
   return (

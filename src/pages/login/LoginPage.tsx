@@ -1,7 +1,7 @@
 import { AlertTriangle, Lock, RefreshCw } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui'
-import { LoginIllustration } from '@/components/login/LoginIllustration'
+import { LoginIllustration } from '@/pages/login/LoginIllustration'
 
 /**
  * 기능 1.1 · Figma 「로그인 화면 v1」
