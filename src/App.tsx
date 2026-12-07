@@ -1,14 +1,14 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { AnalyzingPage } from '@/pages/AnalyzingPage'
+import { AnalyzingPage } from '@/pages/analyzing/AnalyzingPage'
 import { ChecklistPage } from '@/pages/ChecklistPage'
 import { DesignSystemPage } from '@/pages/DesignSystemPage'
-import { DocumentsPage } from '@/pages/DocumentsPage'
+import { DocumentsPage } from '@/pages/documents/DocumentsPage'
 import { LoginPage } from '@/pages/login/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { ReviewPage } from '@/pages/ReviewPage'
+import { ReviewPage } from '@/pages/review/ReviewPage'
 import { SchedulePage } from '@/pages/SchedulePage'
-import { UploadPage } from '@/pages/UploadPage'
+import { UploadPage } from '@/pages/upload/UploadPage'
 import { MembersPage } from '@/pages/admin/MembersPage'
 import { StatsPage } from '@/pages/admin/StatsPage'
 
@@ -26,7 +26,7 @@ import { StatsPage } from '@/pages/admin/StatsPage'
  *
  * TODO: 로그인 여부에 따라 /login 으로 보내는 보호 라우트는 인증 API 연결 후 추가
  */
-export default function App() {
+export function App() {
   return (
     <BrowserRouter>
       <Routes>
