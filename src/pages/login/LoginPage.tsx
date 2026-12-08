@@ -1,29 +1,29 @@
 import { AlertTriangle, Lock, RefreshCw } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { Button } from '@/components/ui'
+import { startGoogleLogin } from '@/lib/authApi'
 import { LoginIllustration } from '@/pages/login/LoginIllustration'
 
 /**
  * 기능 1.1 · Figma 「로그인 화면 v1」
  *
- * /login                 일반 로그인
- * /login?reason=expired  세션 만료
- * /login?reason=failed   인증 실패
- *
- * TODO: 백엔드 Google OAuth 연동
+ * /login                           일반 로그인
+ * /login?reason=expired            세션 만료
+ * /login?reason=failed             인증 실패
+ * /login?error=GOOGLE_AUTH_FAILED   Google OAuth 인증 실패
  */
 export function LoginPage() {
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
   const reason = searchParams.get('reason')
-  const isExpired = reason === 'expired'
-  const isFailed = reason === 'failed'
+  const error = searchParams.get('error')
 
-  // TODO: 백엔드 Google OAuth 연결 후 교체
-  // 현재는 UI 테스트용 임시 이동
+  const isExpired = reason === 'expired'
+  const isFailed = reason === 'failed' || error === 'GOOGLE_AUTH_FAILED'
+
+  /** 백엔드 Google OAuth 로그인 시작 */
   const handleLogin = () => {
-    navigate('/upload')
+    startGoogleLogin()
   }
 
   return (
@@ -109,7 +109,7 @@ export function LoginPage() {
               {isExpired ? '다시 로그인' : isFailed ? '다시 시도' : 'Google 계정으로 계속하기'}
             </Button>
 
-            {/* 안내 문구*/}
+            {/* 안내 문구 */}
             <ul className="flex flex-col gap-2.5 type-body-13 text-ink-2">
               <li className="flex items-start gap-2">
                 <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
