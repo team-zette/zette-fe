@@ -17,6 +17,14 @@ export function getChecklists(params: ChecklistListParams = {}): Promise<Checkli
   return api<ChecklistListResponse>(`/api/checklists?${query.toString()}`)
 }
 
+/** 확정한 서류 · 할 일 항목으로 체크리스트 생성. 이미 있으면 기존 체크리스트를 돌려줘요. */
+export function createChecklist(jobId: number): Promise<ChecklistDetailResponse> {
+  return api<ChecklistDetailResponse>('/api/checklists', {
+    method: 'POST',
+    body: JSON.stringify({ jobId }),
+  })
+}
+
 /** 체크리스트 상세 조회 */
 export function getChecklist(checklistId: number): Promise<ChecklistDetailResponse> {
   return api<ChecklistDetailResponse>(`/api/checklists/${checklistId}`)

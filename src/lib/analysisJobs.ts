@@ -1,5 +1,11 @@
 import { api, apiUpload, type UploadOptions } from '@/lib/api'
 import type {
+  AnalysisItem,
+  AnalysisResultResponse,
+  ConfirmAnalysisItemsResponse,
+  UpdateAnalysisItemRequest,
+} from '@/types/analysis'
+import type {
   AnalysisJobListFilter,
   AnalysisJobListResponse,
   CreateAnalysisJobResponse,
@@ -28,4 +34,25 @@ export function uploadAnalysisJob(file: File, options?: UploadOptions) {
   const body = new FormData()
   body.append('file', file)
   return apiUpload<CreateAnalysisJobResponse>('/api/analysis-jobs', body, options)
+}
+
+/** 분석 결과와 근거 — GET /api/analysis-jobs/{jobId}/result */
+export function fetchAnalysisResult(jobId: number, signal?: AbortSignal) {
+  return api<AnalysisResultResponse>(`/api/analysis-jobs/${jobId}/result`, { signal })
+}
+
+/** 항목 수정 · 제외 — PATCH /api/analysis-items/{itemId} (보낸 값만 바뀜) */
+export function updateAnalysisItem(itemId: number, data: UpdateAnalysisItemRequest) {
+  return api<AnalysisItem>(`/api/analysis-items/${itemId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}
+
+/** 항목 확정 — POST /api/analysis-jobs/{jobId}/confirm (하나라도 실패하면 아무것도 확정 안 됨) */
+export function confirmAnalysisItems(jobId: number, itemIds: number[]) {
+  return api<ConfirmAnalysisItemsResponse>(`/api/analysis-jobs/${jobId}/confirm`, {
+    method: 'POST',
+    body: JSON.stringify({ itemIds }),
+  })
 }
