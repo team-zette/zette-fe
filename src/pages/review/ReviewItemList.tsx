@@ -1,19 +1,27 @@
 import { FilterChip } from '@/components/ui'
-import type { ExtractedItem, ItemStatus } from '@/types/analysis'
 import { ReviewRow } from './ReviewRow'
-import { REVIEW_SECTIONS, STATUS_LABEL, STATUS_ORDER, type ReviewFilter } from './reviewItems'
+import {
+  REVIEW_SECTIONS,
+  STATUS_LABEL,
+  STATUS_ORDER,
+  getReviewStatus,
+  type ReviewFilter,
+  type ReviewItem,
+  type ReviewStatus,
+} from './reviewItems'
 
 export interface ReviewItemListProps {
-  items: ExtractedItem[]
-  counts: Record<ItemStatus, number>
+  items: ReviewItem[]
+  counts: Record<ReviewStatus, number>
   filter: ReviewFilter
   onFilterChange: (filter: ReviewFilter) => void
-  selectedId: string | undefined
-  onSelect: (item: ExtractedItem) => void
-  onEdit: (item: ExtractedItem) => void
-  onConfirm: (item: ExtractedItem) => void
-  onExclude: (item: ExtractedItem) => void
-  onRevert: (item: ExtractedItem) => void
+  selectedId: number | undefined
+  pendingIds: ReadonlySet<number>
+  onSelect: (item: ReviewItem) => void
+  onEdit: (item: ReviewItem) => void
+  onConfirm: (item: ReviewItem) => void
+  onExclude: (item: ReviewItem) => void
+  onRevert: (item: ReviewItem) => void
 }
 
 export function ReviewItemList({
@@ -22,13 +30,15 @@ export function ReviewItemList({
   filter,
   onFilterChange,
   selectedId,
+  pendingIds,
   onSelect,
   onEdit,
   onConfirm,
   onExclude,
   onRevert,
 }: ReviewItemListProps) {
-  const visibleItems = filter === 'all' ? items : items.filter((item) => item.status === filter)
+  const visibleItems =
+    filter === 'all' ? items : items.filter((item) => getReviewStatus(item) === filter)
   const sections = REVIEW_SECTIONS.map((section) => ({
     ...section,
     items: visibleItems.filter((item) => section.fields.includes(item.field)),
@@ -61,9 +71,10 @@ export function ReviewItemList({
           <ul className="mt-1.5 divide-y divide-line overflow-hidden rounded-xl bg-surface">
             {section.items.map((item) => (
               <ReviewRow
-                key={item.id}
+                key={item.itemId}
                 item={item}
-                selected={item.id === selectedId}
+                selected={item.itemId === selectedId}
+                pending={pendingIds.has(item.itemId)}
                 onSelect={() => onSelect(item)}
                 onEdit={() => onEdit(item)}
                 onConfirm={() => onConfirm(item)}

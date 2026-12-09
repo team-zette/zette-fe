@@ -59,7 +59,7 @@ function splitExtension(fileName: string) {
 }
 
 /** 공고 제목, 없으면 확장자를 뗀 파일명 */
-export function getDisplayTitle(item: AnalysisJobListItem) {
+export function getDisplayTitle(item: Pick<AnalysisJobListItem, 'title' | 'fileName'>) {
   return item.title ?? splitExtension(item.fileName).name
 }
 

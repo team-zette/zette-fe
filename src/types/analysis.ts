@@ -1,91 +1,100 @@
 /**
- * ⚠️ 초안 — AI 서버(zette-ai) · 백엔드(zette-be)와 합의해야 하는 데이터 형식이에요. (결정사항 Q11)
- * 합의가 끝나면 이 파일을 기준 문서로 삼고, 바뀌면 세 저장소를 같이 고쳐 주세요.
+ * 분석 결과 · 검토 API 형식 (zette-be `/v3/api-docs` 기준)
+ * JSON 값은 백엔드가 camelCase 키로 바꿔서 내려줘요.
  */
 
-/** AI가 찾아내는 항목 종류 (결정사항 Q04) */
-export type FieldKey =
-  | 'eligibility' // 신청 대상·조건
-  | 'period' // 신청 기간
-  | 'deadline' // 최종 마감일
-  | 'documents' // 제출 서류
-  | 'method' // 신청 방법
-  | 'todo' // 해야 할 일
+/** 결과 필드 6개 — 응답의 `fields` 키와 같아요. */
+export type AnalysisFieldKey =
+  | 'eligibilityConditions' // 신청 조건
+  | 'periods' // 기간
+  | 'finalDeadlines' // 최종 마감일
+  | 'requiredDocuments' // 제출 서류
+  | 'applicationMethods' // 신청 방법
+  | 'requiredActions' // 해야 할 일
 
-/** 항목 상태 — 화면의 배지와 1:1 */
-export type ItemStatus =
-  | 'needs_review' // 검토 필요
-  | 'reconfirm' // 재확정 필요 (확정 후 사용자가 다시 고친 경우)
-  | 'confirmed' // 확정
-  | 'excluded' // 제외
+/** AI 추출 상태 */
+export type AnalysisItemStatus =
+  'PRESENT' | 'NOT_FOUND' | 'INSUFFICIENT_EVIDENCE' | 'NOT_APPLICABLE'
 
-/** '검토 필요' 사유 — 미결 질문 7번에서 목록 확정 필요 */
-export type ReviewReason =
-  | 'no_evidence' // 원문 근거를 찾지 못함
-  | 'reference_date' // '공고일 현재' 같은 기준일 해석
-  | 'relative_date' // '마감일 전일까지' 같은 상대 날짜
-  | 'exception_clause' // 예외 조항
-  | 'table_uncertain' // 표 인식이 불확실
-  | 'other'
+/** 확정 상태. 확정 후 값을 바꾸면 NEEDS_RECONFIRM 이 돼요. */
+export type ConfirmationStatus = 'DRAFT' | 'CONFIRMED' | 'NEEDS_RECONFIRM'
 
-/** 원문 근거 — 원본 파일은 지우므로 문장과 위치만 보관해요 (결정사항 Q09) */
-export interface Evidence {
-  /** 근거 문장. 강조할 부분은 highlights 로 표시 */
-  quote: string
-  /** quote 안에서 형광펜으로 칠할 부분 */
-  highlights?: string[]
-  page: number
-  /** 예: '2. 지원대상', '표 2' */
-  section?: string
-  /** 예: '2–3번째 줄' */
-  lines?: string
+/** 원문 위치. 원본 파일은 지우므로 위치 정보만 남아요. */
+export interface SourceLocation {
+  locatorType?: string | null
+  page?: number | null
+  section?: string | null
+  /** 0부터 */
+  paragraphIndex?: number | null
+  /** 0부터 */
+  tableIndex?: number | null
+  cell?: unknown
+  locatorText?: string | null
+  locationNote?: string | null
 }
 
-export interface ExtractedItem {
-  id: string
-  field: FieldKey
-  /** AI가 읽은 값 */
-  aiValue: string
-  /** 사용자가 고친 값 (없으면 aiValue 사용) */
-  userValue?: string
-  status: ItemStatus
-  /** null 이면 근거 없음 → 반드시 needs_review */
-  evidence: Evidence | null
-  reviewReason?: ReviewReason
-  /** 사용자에게 보여 줄 검토 사유 문장 */
-  reviewNote?: string
-  /** 날짜가 있는 항목만. ISO 8601 + 한국 시간 (예: 2026-10-16T18:00:00+09:00) */
-  date?: {
-    start?: string
-    end?: string
-  }
+/**
+ * 필드별 구조화 값. 필드마다 모양이 달라요.
+ * 날짜 필드(기간 · 최종 마감일)는 { dateType, startIso, endIso, ... } 이고 일정은 이 값으로 만들어져요.
+ */
+export type NormalizedValue = Record<string, unknown>
+
+/** 수정값 · 확정값 */
+export interface AnalysisItemValue {
+  text: string
+  normalizedValue: NormalizedValue | null
 }
 
-export interface AnalysisResult {
-  documentId: string
-  /** 예: 2026년 ○○시 청년 월세 지원사업 참여자 모집 공고 */
-  title: string
+export interface AnalysisItem {
+  itemId: number
+  itemStatus: AnalysisItemStatus
+  /** AI가 원문에서 읽은 값 */
+  sourceValue: string | null
+  normalizedValue: NormalizedValue | null
+  /** 원문 근거 문장 */
+  evidenceQuote: string | null
+  sourceLocation: SourceLocation | null
+  reviewRequired: boolean
+  /** AI 검토 사유 코드 (예: date_incomplete) */
+  reviewReasons: string[]
+  reviewNote: string | null
+  /** 사용자 수정값. 없으면 sourceValue 를 써요. */
+  editedValue: AnalysisItemValue | null
+  excluded: boolean
+  confirmationStatus: ConfirmationStatus
+  /** 마지막으로 확정한 값. "제외로 확정"했거나 확정한 적 없으면 null */
+  confirmedValue: AnalysisItemValue | null
+  confirmedAt: string | null
+}
+
+export interface AnalysisDocumentStatistics {
+  pageCount: number | null
+  tableCount: number | null
+  paragraphCount: number | null
+  ocrPageCount: number | null
+}
+
+/** GET /api/analysis-jobs/{jobId}/result */
+export interface AnalysisResultResponse {
+  jobId: number
   fileName: string
-  pageCount: number
-  analyzedAt: string
-  /** 분석 후 원본 삭제 여부 — 항상 true 여야 해요 */
-  originalDeleted: boolean
-  items: ExtractedItem[]
+  /** AI가 찾지 못했으면 null → 파일명으로 대신 표시 */
+  title: string | null
+  completedAt: string
+  documentStatistics: AnalysisDocumentStatistics | null
+  fields: Record<AnalysisFieldKey, AnalysisItem[]>
 }
 
-/** 분석 작업 상태 (기능 2.2) */
-export type AnalysisJobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'timed_out'
+/** PATCH /api/analysis-items/{itemId} — 보낸 값만 바뀌어요. */
+export interface UpdateAnalysisItemRequest {
+  /** null 이면 수정 취소 */
+  editedValue?: AnalysisItemValue | null
+  excluded?: boolean
+}
 
-export type AnalysisFailReason = 'timeout' | 'ocr_failed' | 'file_corrupted' | 'other'
-
-export interface AnalysisJob {
-  jobId: string
-  documentId: string
-  status: AnalysisJobStatus
-  /** 0–100 */
-  progress: number
-  /** 지금 하고 있는 단계 */
-  step: 'file_check' | 'read_text' | 'map_position' | 'extract' | 'prepare_review'
-  failReason?: AnalysisFailReason
-  startedAt: string
+/** POST /api/analysis-jobs/{jobId}/confirm */
+export interface ConfirmAnalysisItemsResponse {
+  confirmedItemIds: number[]
+  /** 반영 대기 기능 전까지 항상 0 */
+  pendingChangeCount: number
 }
