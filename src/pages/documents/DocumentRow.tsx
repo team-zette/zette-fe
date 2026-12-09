@@ -3,63 +3,64 @@ import { Link } from 'react-router'
 import { Badge } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { daysUntil, formatDate, formatDateTime, formatDDay } from '@/lib/format'
+import type { AnalysisJobListItem } from '@/types/analysisJob'
 import {
+  STATE_TONE,
   TABLE_GRID,
   URGENT_DAYS,
+  getBadgeText,
+  getDisplayTitle,
+  getDocumentLink,
+  getDocumentState,
   getFileType,
   getSummaryText,
-  type DocumentSummary,
 } from './documentList'
 
-function StatusBadge({ document }: { document: DocumentSummary }) {
-  if (document.status === 'needs_review') {
-    return <Badge tone="review">검토 필요 {document.reviewCount ?? 0}</Badge>
-  }
-  if (document.status === 'failed') {
-    return (
-      <Badge tone="failed">
-        {document.failReason ? `분석 실패 · ${document.failReason}` : '분석 실패'}
-      </Badge>
-    )
-  }
-  return <Badge tone="confirmed">확정됨</Badge>
-}
-
-function DeadlineCell({ document }: { document: DocumentSummary }) {
-  if (document.status === 'failed' || !document.deadline) {
-    return (
-      <p className="type-body-14 text-ink-2">
-        <span aria-hidden>–</span>
-        <span className="sr-only">마감 없음</span>
-      </p>
-    )
-  }
-
-  const { at, hasTime } = document.deadline
-  const days = daysUntil(at)
+function EmptyCell() {
   return (
-    <p className="flex items-baseline gap-1.5 whitespace-nowrap">
-      <span className="type-body-14 text-ink">{hasTime ? formatDateTime(at) : formatDate(at)}</span>
-      <span
-        className={cn(
-          'type-caption',
-          days < 0 ? 'text-ink-2' : days <= URGENT_DAYS ? 'text-error' : 'text-brand',
-        )}
-      >
-        {formatDDay(at)}
-      </span>
+    <p className="type-body-14 text-ink-2">
+      <span aria-hidden>–</span>
+      <span className="sr-only">마감 없음</span>
     </p>
   )
 }
 
-export function DocumentRow({ document }: { document: DocumentSummary }) {
-  // 분석 실패 문서는 검토할 결과가 없어서 다시 올리는 화면으로 보내요.
-  const to = document.status === 'failed' ? '/upload' : `/documents/${document.id}/review`
+function DeadlineCell({ item }: { item: AnalysisJobListItem }) {
+  const state = getDocumentState(item)
+  if (state === 'processing' || state === 'failed' || !item.deadline) return <EmptyCell />
+
+  const { deadline, deadlineHasTime } = item
+  // 일정으로 만들기 전이라 AI가 찾은 값이면 회색 + (미확정)으로 보여 줘요.
+  const isConfirmed = item.deadlineConfirmed !== false
+  const days = daysUntil(deadline)
+
+  return (
+    <div>
+      <p className="flex items-baseline gap-1.5 whitespace-nowrap">
+        <span className={cn('type-body-14', isConfirmed ? 'text-ink' : 'text-ink-2')}>
+          {deadlineHasTime ? formatDateTime(deadline) : formatDate(deadline)}
+        </span>
+        <span
+          className={cn(
+            'type-caption',
+            days < 0 ? 'text-ink-2' : days <= URGENT_DAYS ? 'text-error' : 'text-brand',
+          )}
+        >
+          {formatDDay(deadline)}
+        </span>
+      </p>
+      {!isConfirmed && <p className="type-caption text-ink-2">(미확정)</p>}
+    </div>
+  )
+}
+
+export function DocumentRow({ item }: { item: AnalysisJobListItem }) {
+  const state = getDocumentState(item)
 
   return (
     <li className="border-t border-line">
       <Link
-        to={to}
+        to={getDocumentLink(item)}
         className={cn(
           TABLE_GRID,
           'px-5 py-3 transition-colors hover:bg-surface-soft',
@@ -68,18 +69,18 @@ export function DocumentRow({ document }: { document: DocumentSummary }) {
       >
         <div className="flex min-w-0 items-center gap-3">
           <span className="w-12 shrink-0 rounded-md bg-excluded py-0.5 text-center type-caption text-ink-2">
-            {getFileType(document.fileName)}
+            {getFileType(item.fileName)}
           </span>
           <div className="min-w-0">
-            <p className="truncate type-body-15 text-ink">{document.title}</p>
-            <p className="truncate type-caption text-ink-2">{getSummaryText(document)}</p>
+            <p className="truncate type-body-15 text-ink">{getDisplayTitle(item)}</p>
+            <p className="truncate type-caption text-ink-2">{getSummaryText(item)}</p>
           </div>
         </div>
         <div>
-          <StatusBadge document={document} />
+          <Badge tone={STATE_TONE[state]}>{getBadgeText(item)}</Badge>
         </div>
-        <p className="type-body-14 text-ink-2">{formatDate(document.analyzedAt)}</p>
-        <DeadlineCell document={document} />
+        <p className="type-body-14 text-ink-2">{formatDate(item.completedAt ?? item.createdAt)}</p>
+        <DeadlineCell item={item} />
         <ChevronRight aria-hidden className="size-4 text-ink-2" />
       </Link>
     </li>

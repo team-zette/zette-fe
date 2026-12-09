@@ -3,33 +3,54 @@ import { Plus, Search } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { AIBubble, Button, FilterChip, Input } from '@/components/ui'
+import { ApiError } from '@/lib/api'
+import { useDebouncedValue } from '@/lib/useDebouncedValue'
+import type { AnalysisJobListFilter } from '@/types/analysisJob'
 import { DocumentTable } from './DocumentTable'
-import {
-  MOCK_DOCUMENTS,
-  STATUS_LABEL,
-  STATUS_ORDER,
-  countByStatus,
-  sortDocuments,
-  type DocumentFilter,
-} from './documentList'
+import { FILTERS, getDisplayTitle, getDocumentState } from './documentList'
+import { useDocumentList } from './useDocumentList'
 
-/** 내 문서 목록 · Figma 「내 문서」 */
+function getErrorMessage(error: unknown) {
+  if (error instanceof ApiError && error.status === 401) {
+    return '로그인이 필요해요. 로그인한 뒤 다시 시도해 주세요.'
+  }
+  return '문서 목록을 불러오지 못했어요.'
+}
+
+/** 내 문서 목록 · Figma 「내 문서」 · GET /api/analysis-jobs */
 export function DocumentsPage() {
   const navigate = useNavigate()
-  // TODO: 문서 목록 API 연결 후 교체
-  const documents = sortDocuments(MOCK_DOCUMENTS)
-  const [filter, setFilter] = useState<DocumentFilter>('all')
+  const [filter, setFilter] = useState<AnalysisJobListFilter>('ALL')
   const [query, setQuery] = useState('')
+  const keyword = useDebouncedValue(query.trim())
+  const list = useDocumentList(filter, keyword)
 
-  const counts = countByStatus(documents)
-  // 정렬상 첫 번째 검토 필요 문서가 마감이 가장 가까운 문서예요.
-  const mostUrgent = documents.find((document) => document.status === 'needs_review')
-  const keyword = query.trim().toLowerCase()
-  const visibleDocuments = documents.filter(
-    (document) =>
-      (filter === 'all' || document.status === filter) &&
-      document.title.toLowerCase().includes(keyword),
-  )
+  const { counts } = list
+  const isFiltered = filter !== 'ALL' || keyword !== ''
+  // 서버가 확정 전 문서를 마감이 가까운 순으로 먼저 보내 줘요.
+  const mostUrgent = list.items.find((item) => getDocumentState(item) === 'unconfirmed')
+
+  let bubble
+  if (!counts) {
+    bubble =
+      list.status === 'error' ? '문서 목록을 불러오지 못했어요.' : '문서 목록을 불러오고 있어요.'
+  } else if (counts.unconfirmed > 0) {
+    bubble = (
+      <>
+        확정 전 문서가 {counts.unconfirmed}개 있어요.
+        {mostUrgent && (
+          <>
+            {' '}
+            마감이 가까운 <strong>{getDisplayTitle(mostUrgent)}</strong>부터 확인해 보세요.
+          </>
+        )}
+      </>
+    )
+  } else if (counts.all === 0 && keyword === '') {
+    bubble = '아직 올린 문서가 없어요. 공고문을 올리면 할 일과 일정으로 정리해 드릴게요.'
+  } else {
+    bubble = '확정 전 문서가 없어요. 확정한 내용은 체크리스트와 일정에서 볼 수 있어요.'
+  }
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-[22px]">
@@ -44,25 +65,14 @@ export function DocumentsPage() {
         }
       />
 
-      <AIBubble>
-        {mostUrgent ? (
-          <>
-            검토가 남은 문서가 {counts.needs_review}개 있어요. 마감이 가까운{' '}
-            <strong>{mostUrgent.title}</strong>부터 확인해 보세요.
-          </>
-        ) : (
-          '검토가 남은 문서가 없어요. 확정한 내용은 체크리스트와 일정에서 볼 수 있어요.'
-        )}
-      </AIBubble>
+      <AIBubble>{bubble}</AIBubble>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="상태로 거르기" className="flex flex-wrap gap-2">
-          <FilterChip selected={filter === 'all'} onClick={() => setFilter('all')}>
-            전체 {documents.length}
-          </FilterChip>
-          {STATUS_ORDER.map((status) => (
-            <FilterChip key={status} selected={filter === status} onClick={() => setFilter(status)}>
-              {STATUS_LABEL[status]} {counts[status]}
+          {FILTERS.map(({ value, label, countKey }) => (
+            <FilterChip key={value} selected={filter === value} onClick={() => setFilter(value)}>
+              {label}
+              {counts && ` ${counts[countKey]}`}
             </FilterChip>
           ))}
         </div>
@@ -74,6 +84,7 @@ export function DocumentsPage() {
           <Input
             type="search"
             value={query}
+            maxLength={100}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="문서 이름으로 찾기"
             aria-label="문서 이름으로 찾기"
@@ -82,10 +93,31 @@ export function DocumentsPage() {
         </div>
       </div>
 
-      <DocumentTable documents={visibleDocuments} />
+      <DocumentTable
+        items={list.items}
+        status={list.status}
+        errorMessage={getErrorMessage(list.error)}
+        onRetry={list.reload}
+        empty={
+          isFiltered ? (
+            <p>찾는 문서가 없어요.</p>
+          ) : (
+            <>
+              <p>아직 올린 문서가 없어요.</p>
+              <Button variant="outline" size="sm" onClick={() => navigate('/upload')}>
+                문서 올리기
+              </Button>
+            </>
+          )
+        }
+        hasMore={list.hasMore}
+        isLoadingMore={list.isLoadingMore}
+        loadMoreFailed={list.loadMoreFailed}
+        onLoadMore={list.loadMore}
+      />
 
       <div className="flex flex-wrap justify-between gap-2 type-caption text-ink-2">
-        <p>문서 {documents.length}개 · 검토가 남은 문서를 먼저 보여 줘요</p>
+        <p>{counts && `문서 ${counts.all}개 · `}확정 전 문서를 먼저 보여 줘요</p>
         <p>원본 파일은 분석 직후 삭제돼요. 근거 문장과 위치만 남아 있어요.</p>
       </div>
     </div>
