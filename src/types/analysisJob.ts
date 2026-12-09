@@ -12,6 +12,14 @@ export type AnalysisFailureCode =
   | 'ANALYSIS_FAILED'
   | 'ANALYSIS_TIMED_OUT'
 
+/** POST /api/analysis-jobs 202 응답 */
+export interface CreateAnalysisJobResponse {
+  jobId: number
+  status: AnalysisJobStatus
+  fileName: string
+  createdAt: string
+}
+
 /** GET /api/analysis-jobs 의 filter 쿼리 */
 export type AnalysisJobListFilter = 'ALL' | 'PROCESSING' | 'FAILED' | 'UNCONFIRMED' | 'CONFIRMED'
 
