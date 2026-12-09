@@ -1,10 +1,17 @@
-import { Navigate, Outlet } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui'
 import { useAuth } from './useAuth'
 
 export function ProtectedRoute() {
   const { status, error, refreshUser } = useAuth()
-
+  const location = useLocation()
+  /** Google OAuth 인증 실패 시 오류 정보 유지 */
+  if (
+    location.pathname === '/' &&
+    new URLSearchParams(location.search).get('error') === 'GOOGLE_AUTH_FAILED'
+  ) {
+    return <Navigate to="/login?error=GOOGLE_AUTH_FAILED" replace />
+  }
   /** 로그인 상태 확인 중 */
   if (status === 'loading') {
     return (

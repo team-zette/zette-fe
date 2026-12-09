@@ -1,7 +1,8 @@
 import { api } from '@/lib/api'
 import type { MeResponse } from '@/types/auth'
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+const BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8080' : '')
 
 /** Google OAuth 로그인 시작 */
 export function startGoogleLogin(): void {

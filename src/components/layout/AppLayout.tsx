@@ -41,8 +41,8 @@ function AuthenticatedLayout() {
 
   const me = user
     ? {
-        name: user.name,
-        email: maskEmail(user.email),
+        name: user.name ?? '사용자',
+        email: user.email ? maskEmail(user.email) : '이메일 정보 없음',
       }
     : undefined
 
