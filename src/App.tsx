@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { AuthProvider } from '@/lib/auth/AuthProvider'
+import { ProtectedRoute } from '@/lib/auth/ProtectedRoute'
 import { AnalyzingPage } from '@/pages/analyzing/AnalyzingPage'
 import { ChecklistPage } from '@/pages/checklist/ChecklistPage'
 import { DesignSystemPage } from '@/pages/DesignSystemPage'
@@ -11,7 +13,6 @@ import { SchedulePage } from '@/pages/SchedulePage'
 import { UploadPage } from '@/pages/upload/UploadPage'
 import { MembersPage } from '@/pages/admin/MembersPage'
 import { StatsPage } from '@/pages/admin/StatsPage'
-
 /**
  * 화면 주소 (기능명세서 ID)
  *  /login                     1.1 로그인
@@ -29,29 +30,35 @@ import { StatsPage } from '@/pages/admin/StatsPage'
 export function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/design-system" element={<DesignSystemPage />} />
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/design-system" element={<DesignSystemPage />} />
 
-        <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/upload" replace />} />
-          <Route path="upload" element={<UploadPage />} />
-          <Route path="documents" element={<DocumentsPage />} />
-          <Route path="upload/:documentId/analyzing" element={<AnalyzingPage />} />
-          <Route path="documents/:documentId/review" element={<ReviewPage />} />
-          <Route path="checklists" element={<ChecklistPage />} />
-          <Route path="checklists/:checklistId" element={<ChecklistPage />} />
-          <Route path="schedule" element={<SchedulePage />} />
-        </Route>
+          {/* 로그인 사용자 전용 페이지 */}
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppLayout />}>
+              <Route index element={<Navigate to="/upload" replace />} />
+              <Route path="upload" element={<UploadPage />} />
+              <Route path="documents" element={<DocumentsPage />} />
+              <Route path="upload/:documentId/analyzing" element={<AnalyzingPage />} />
+              <Route path="documents/:documentId/review" element={<ReviewPage />} />
+              <Route path="checklists" element={<ChecklistPage />} />
+              <Route path="checklists/:checklistId" element={<ChecklistPage />} />
+              <Route path="schedule" element={<SchedulePage />} />
+            </Route>
+          </Route>
 
-        <Route path="admin" element={<AppLayout variant="admin" />}>
-          <Route index element={<Navigate to="/admin/stats" replace />} />
-          <Route path="stats" element={<StatsPage />} />
-          <Route path="members" element={<MembersPage />} />
-        </Route>
+          {/* 관리자 페이지: 기존 구조 유지 */}
+          <Route path="admin" element={<AppLayout variant="admin" />}>
+            <Route index element={<Navigate to="/admin/stats" replace />} />
+            <Route path="stats" element={<StatsPage />} />
+            <Route path="members" element={<MembersPage />} />
+          </Route>
 
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }
