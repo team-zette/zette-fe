@@ -1,70 +1,44 @@
+import { useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
 import { Link } from 'react-router'
-import { Badge, type BadgeTone } from '@/components/ui'
+import { Badge, Button } from '@/components/ui'
+import { fetchAnalysisJobs } from '@/lib/analysisJobs'
 import { cn } from '@/lib/cn'
 import { formatShortDate } from '@/lib/format'
+import {
+  STATE_TONE,
+  getBadgeText,
+  getDisplayTitle,
+  getDocumentLink,
+  getDocumentState,
+} from '@/pages/documents/documentList'
+import type { AnalysisJobListItem } from '@/types/analysisJob'
 
-interface RecentDocument {
-  id: string
-  title: string
-  tone: BadgeTone
-  statusLabel: string
-  analyzedAt: string
-}
+/** 시안에 맞춰 4개만 보여 줘요. */
+const RECENT_COUNT = 4
 
-// TODO: 문서 목록 API 연결 후 교체
-const RECENT_DOCUMENTS: RecentDocument[] = [
-  {
-    id: 'rent-support',
-    title: '청년 월세 지원 모집 공고',
-    tone: 'review',
-    statusLabel: '검토 필요 2',
-    analyzedAt: '2026-09-30T09:00:00+09:00',
-  },
-  {
-    id: 'national-scholarship',
-    title: '국가장학금 2차 신청 안내',
-    tone: 'confirmed',
-    statusLabel: '확정됨',
-    analyzedAt: '2026-09-26T09:00:00+09:00',
-  },
-  {
-    id: 'startup-voucher',
-    title: '청년 창업 바우처 공고',
-    tone: 'confirmed',
-    statusLabel: '확정됨',
-    analyzedAt: '2026-09-18T09:00:00+09:00',
-  },
-  {
-    id: 'culture-card',
-    title: '문화누리카드 발급 안내.jpg',
-    tone: 'failed',
-    statusLabel: '분석 실패 · 시간 초과',
-    analyzedAt: '2026-09-15T09:00:00+09:00',
-  },
-]
-
-function RecentDocumentItem({ document }: { document: RecentDocument }) {
-  const needsReview = document.tone === 'review'
-  const date = formatShortDate(document.analyzedAt)
-  const className = cn('block rounded-lg px-3.5 py-3', needsReview && 'bg-review-soft')
+function RecentDocumentItem({ item }: { item: AnalysisJobListItem }) {
+  const state = getDocumentState(item)
+  const date = formatShortDate(item.completedAt ?? item.createdAt)
+  const isUnconfirmed = state === 'unconfirmed'
+  const className = cn('block rounded-lg px-3.5 py-3', isUnconfirmed && 'bg-review-soft')
   const content = (
     <>
-      <p className="truncate type-body-15 text-ink">{document.title}</p>
+      <p className="truncate type-body-15 text-ink">{getDisplayTitle(item)}</p>
       <p className="mt-1 flex items-center gap-1.5 type-caption text-ink-2">
-        <Badge tone={document.tone}>{document.statusLabel}</Badge>
-        {document.tone === 'failed' ? date : `${date} 분석`}
+        <Badge tone={STATE_TONE[state]}>{getBadgeText(item)}</Badge>
+        {state === 'unconfirmed' || state === 'confirmed' ? `${date} 분석` : date}
       </p>
     </>
   )
 
-  // 분석에 실패한 문서는 검토할 결과가 없어요.
-  if (document.tone === 'failed') return <div className={className}>{content}</div>
+  // 분석에 실패한 문서는 검토할 결과가 없어서, 지금 이 화면에서 다시 올리면 돼요.
+  if (state === 'failed') return <div className={className}>{content}</div>
 
   return (
     <Link
-      to={`/documents/${document.id}/review`}
-      className={cn(className, !needsReview && 'transition-colors hover:bg-canvas')}
+      to={getDocumentLink(item)}
+      className={cn(className, !isUnconfirmed && 'transition-colors hover:bg-canvas')}
     >
       {content}
     </Link>
@@ -72,16 +46,58 @@ function RecentDocumentItem({ document }: { document: RecentDocument }) {
 }
 
 export function RecentDocumentsPanel() {
-  return (
-    <aside className="flex w-[340px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface p-6">
-      <h2 className="type-heading-17">최근 문서</h2>
-      <ul className="mt-4 flex flex-col gap-2">
-        {RECENT_DOCUMENTS.map((document) => (
-          <li key={document.id}>
-            <RecentDocumentItem document={document} />
+  const [status, setStatus] = useState<'loading' | 'error' | 'success'>('loading')
+  const [items, setItems] = useState<AnalysisJobListItem[]>([])
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setStatus('loading')
+    fetchAnalysisJobs({ filter: 'ALL', page: 0, size: RECENT_COUNT }, controller.signal)
+      .then((response) => {
+        setItems(response.items)
+        setStatus('success')
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus('error')
+      })
+    return () => controller.abort()
+  }, [reloadKey])
+
+  let body
+  if (status === 'error') {
+    body = (
+      <div className="flex flex-col items-start gap-2 type-body-13 text-ink-2">
+        <p role="alert">최근 문서를 불러오지 못했어요.</p>
+        <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+          다시 시도
+        </Button>
+      </div>
+    )
+  } else if (status === 'loading' && items.length === 0) {
+    body = (
+      <p role="status" className="type-body-13 text-ink-2">
+        최근 문서를 불러오고 있어요…
+      </p>
+    )
+  } else if (items.length === 0) {
+    body = <p className="type-body-13 text-ink-2">아직 올린 문서가 없어요.</p>
+  } else {
+    body = (
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={item.jobId}>
+            <RecentDocumentItem item={item} />
           </li>
         ))}
       </ul>
+    )
+  }
+
+  return (
+    <aside className="flex w-[340px] shrink-0 flex-col overflow-y-auto border-l border-line bg-surface p-6">
+      <h2 className="type-heading-17">최근 문서</h2>
+      <div className="mt-4">{body}</div>
       <div className="mt-auto flex gap-2 rounded-lg bg-canvas p-4">
         <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-2" />
         <p className="type-caption text-ink">

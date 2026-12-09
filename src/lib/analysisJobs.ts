@@ -1,5 +1,9 @@
-import { api } from '@/lib/api'
-import type { AnalysisJobListFilter, AnalysisJobListResponse } from '@/types/analysisJob'
+import { api, apiUpload, type UploadOptions } from '@/lib/api'
+import type {
+  AnalysisJobListFilter,
+  AnalysisJobListResponse,
+  CreateAnalysisJobResponse,
+} from '@/types/analysisJob'
 
 export interface FetchAnalysisJobsParams {
   filter: AnalysisJobListFilter
@@ -16,5 +20,12 @@ export function fetchAnalysisJobs(
 ) {
   const query = new URLSearchParams({ filter, page: String(page), size: String(size) })
   if (keyword) query.set('keyword', keyword)
-  return api<AnalysisJobListResponse>(`/analysis-jobs?${query}`, { signal })
+  return api<AnalysisJobListResponse>(`/api/analysis-jobs?${query}`, { signal })
+}
+
+/** 문서 업로드 · 분석 시작 — POST /api/analysis-jobs (file 1개, 최대 25MB) */
+export function uploadAnalysisJob(file: File, options?: UploadOptions) {
+  const body = new FormData()
+  body.append('file', file)
+  return apiUpload<CreateAnalysisJobResponse>('/api/analysis-jobs', body, options)
 }
