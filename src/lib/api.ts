@@ -1,11 +1,13 @@
 /**
  * 백엔드(zette-be) 호출 도우미.
- * 주소는 .env.local 의 VITE_API_BASE_URL 에서 가져와요.
+ * 주소 앞부분은 .env.local 의 VITE_API_BASE_URL 이고, 비어 있으면 '/api' 를 써요.
+ * 개발 중에는 vite.config.ts 의 프록시가 /api 요청을 백엔드(localhost:8080)로 넘겨요.
+ * 그래서 path 에는 '/api' 를 빼고 써요.
  *
- *   const result = await api<AnalysisResult>(`/documents/${id}/analysis`)
+ *   const jobs = await api<AnalysisJobListResponse>('/analysis-jobs?page=0')
  */
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 export class ApiError extends Error {
   readonly status: number
