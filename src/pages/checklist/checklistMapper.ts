@@ -33,6 +33,9 @@ export interface ChecklistSummary {
   title: string
   doneCount: number
   totalCount: number
+  deadline: string | null
+  deadlineHasTime: boolean | null
+  deadlineConfirmed: boolean | null
 }
 
 /** 체크리스트 상세 UI 데이터 */
@@ -40,15 +43,22 @@ export interface ChecklistDetail {
   id: string
   title: string
   items: ChecklistItem[]
+  deadline: string | null
+  deadlineHasTime: boolean | null
+  deadlineConfirmed: boolean | null
+  confirmedAt: string | null
 }
 
 /** 목록 조회 응답 변환 */
 export function mapChecklistSummary(checklist: ChecklistSummaryResponse): ChecklistSummary {
   return {
     id: String(checklist.checklistId),
-    title: checklist.title,
+    title: checklist.title?.trim() || checklist.fileName,
     doneCount: checklist.completedCount,
     totalCount: checklist.totalCount,
+    deadline: checklist.deadline,
+    deadlineHasTime: checklist.deadlineHasTime,
+    deadlineConfirmed: checklist.deadlineConfirmed,
   }
 }
 
@@ -56,7 +66,11 @@ export function mapChecklistSummary(checklist: ChecklistSummaryResponse): Checkl
 export function mapChecklistDetail(checklist: ChecklistDetailResponse): ChecklistDetail {
   return {
     id: String(checklist.checklistId),
-    title: checklist.title,
+    title: checklist.title?.trim() || checklist.fileName,
     items: checklist.items.map(mapChecklistItem),
+    deadline: checklist.deadline,
+    deadlineHasTime: checklist.deadlineHasTime,
+    deadlineConfirmed: checklist.deadlineConfirmed,
+    confirmedAt: checklist.confirmedAt,
   }
 }

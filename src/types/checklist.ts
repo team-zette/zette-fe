@@ -14,9 +14,13 @@ export interface ChecklistItemResponse {
 export interface ChecklistSummaryResponse {
   checklistId: number
   jobId: number
-  title: string
+  title: string | null
+  fileName: string
   totalCount: number
   completedCount: number
+  deadline: string | null
+  deadlineHasTime: boolean | null
+  deadlineConfirmed: boolean | null
   createdAt: string
 }
 
@@ -32,8 +36,13 @@ export interface ChecklistListResponse {
 export interface ChecklistDetailResponse {
   checklistId: number
   jobId: number
-  title: string
+  title: string | null
+  fileName: string
   items: ChecklistItemResponse[]
+  deadline: string | null
+  deadlineHasTime: boolean | null
+  deadlineConfirmed: boolean | null
+  confirmedAt: string | null
   createdAt: string
 }
 

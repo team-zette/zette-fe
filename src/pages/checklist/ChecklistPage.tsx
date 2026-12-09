@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SquareCheck } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ApiError } from '@/lib/api'
+import { formatDate, formatDateTime, formatShortDate, formatDDay } from '@/lib/format'
 import {
   getChecklists,
   getChecklist,
@@ -31,16 +32,42 @@ function getProgress(list: ChecklistDetail) {
   }
 }
 
+/** 마감일 표시 문구 */
+function deadlineCaption(list: ChecklistSummary | ChecklistDetail, compact = false): string {
+  if (!list.deadline) {
+    return '마감일 정보 없음'
+  }
+
+  const deadline = new Date(list.deadline)
+
+  if (Number.isNaN(deadline.getTime())) {
+    return '마감일 정보 없음'
+  }
+
+  const dateLabel = list.deadlineHasTime
+    ? formatDateTime(deadline)
+    : compact
+      ? formatShortDate(deadline)
+      : formatDate(deadline)
+
+  if (list.deadlineConfirmed !== true) {
+    return `${dateLabel} 마감 · 미확정`
+  }
+
+  const dDay =
+    list.deadlineHasTime && deadline.getTime() <= Date.now() ? '마감 지남' : formatDDay(deadline)
+
+  return `${dDay} · ${dateLabel} 마감`
+}
+
 /** 목록 카드의 보조 문구 */
 function listCaption(list: ChecklistSummary): string {
   if (list.totalCount > 0 && list.doneCount === list.totalCount) {
     return '모두 완료'
   }
 
-  // TODO: 백엔드 마감일 응답 계약 확정 후 D-day 표시
-  return '마감일 정보 없음'
+  return deadlineCaption(list, true)
 }
-
 /** API 오류 안내 */
 function getErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -153,6 +180,9 @@ export function ChecklistPage() {
                   title: detail.title,
                   doneCount: progress.done,
                   totalCount: progress.total,
+                  deadline: detail.deadline,
+                  deadlineHasTime: detail.deadlineHasTime,
+                  deadlineConfirmed: detail.deadlineConfirmed,
                 }
               : list,
           ),
@@ -363,7 +393,10 @@ export function ChecklistPage() {
             <div className="flex items-center gap-2 rounded-md bg-surface px-3.5 py-2.5">
               <SquareCheck aria-hidden className="size-4 shrink-0 text-brand" />
               <p className="min-w-0 flex-1 type-body-13 text-ink-2">
-                확정한 분석 결과로 만든 목록이에요. 같은 결과로 다시 만들면 이 목록이 열려요.
+                {selected.confirmedAt
+                  ? `${formatDateTime(selected.confirmedAt)}에 마지막으로 확정한 분석 결과예요.`
+                  : '확정한 분석 결과로 만든 목록이에요.'}{' '}
+                같은 결과로 다시 만들면 이 목록이 열려요.
               </p>
             </div>
 
@@ -437,8 +470,7 @@ function ChecklistHeader({ list }: { list: ChecklistDetail }) {
             {done} / {total} 완료
           </p>
 
-          {/* TODO: 마감일 응답 계약 확정 후 변경 */}
-          <p className="type-caption">마감일 정보 없음</p>
+          <p className="type-caption">{deadlineCaption(list)}</p>
         </div>
       </div>
     </div>
