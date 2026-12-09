@@ -20,6 +20,7 @@ export interface ChecklistRowProps {
 }
 
 const rowBase = 'flex items-center gap-3.5 px-[18px] py-3.5'
+const MAX_CHECKLIST_NAME_LENGTH = 255
 
 export function ChecklistRow(props: ChecklistRowProps) {
   const { title, source, done, editing, deleting, onToggle } = props
@@ -64,9 +65,10 @@ export function ChecklistRow(props: ChecklistRowProps) {
 function EditingRow({ title, done, onToggle, onSave, onCancel }: ChecklistRowProps) {
   const [draft, setDraft] = useState(title)
   const trimmed = draft.trim()
+  const isValid = trimmed.length > 0 && trimmed.length <= MAX_CHECKLIST_NAME_LENGTH
 
   const submit = () => {
-    if (!trimmed) return
+    if (!isValid) return
     if (trimmed === title) onCancel?.()
     else onSave?.(trimmed)
   }
@@ -89,11 +91,12 @@ function EditingRow({ title, done, onToggle, onSave, onCancel }: ChecklistRowPro
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={onKeyDown}
+        maxLength={MAX_CHECKLIST_NAME_LENGTH}
         aria-label="항목 이름"
         autoFocus
         className="min-w-0 flex-1"
       />
-      <Button variant="brand" size="sm" disabled={!trimmed} onClick={submit}>
+      <Button variant="brand" size="sm" disabled={!isValid} onClick={submit}>
         저장
       </Button>
       <Button variant="outline" size="sm" onClick={onCancel}>
