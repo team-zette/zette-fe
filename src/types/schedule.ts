@@ -4,7 +4,7 @@ export interface ScheduleResponse {
   jobId: number
   /** 원본 분석 항목 ID */
   sourceItemId: number
-  type: string
+  type: ScheduleType
   name: string
   startDate: string | null
   endDate: string | null
@@ -21,4 +21,37 @@ export interface SkippedScheduleItemResponse {
 export interface CreateSchedulesResponse {
   items: ScheduleResponse[]
   skippedItems: SkippedScheduleItemResponse[]
+}
+
+export type ScheduleType = 'PERIOD' | 'DEADLINE'
+
+/** PATCH /api/schedules/{scheduleId} 요청 */
+export interface UpdateScheduleRequest {
+  name?: string
+  deadline?: string
+}
+
+/** GET /api/schedules */
+export interface ScheduleListResponse {
+  items: ScheduleResponse[]
+}
+
+export type GoogleConnectionStatus =
+  'CONNECTED' | 'DISCONNECTED' | 'REAUTH_REQUIRED' | 'UNAVAILABLE'
+
+export interface GoogleCalendarConnection {
+  provider: 'google'
+  status: GoogleConnectionStatus
+  connectedAt: string | null
+  reauthRequired: boolean
+}
+
+export type GoogleCalendarExportAction = 'CREATE' | 'UPDATE'
+
+export interface GoogleCalendarExportResponse {
+  scheduleId: number
+  provider: 'google'
+  status: 'SUCCEEDED'
+  externalEventId: string
+  syncedAt: string
 }
