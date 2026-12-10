@@ -72,6 +72,18 @@
   --shadow-md: 0 12px 32px rgb(0 0 0 / 0.16);
   --shadow-lg: 0 30px 80px rgb(0 0 0 / 0.3);
 
+  /* ── 움직임 (motion/) ─────────────────── */
+  /* 진행률을 모를 때 막대가 왼쪽에서 오른쪽으로 흘러가요. (분석 진행 화면) */
+  --animate-indeterminate: indeterminate 1.6s ease-in-out infinite;
+  @keyframes indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+
   /* 간격(space/)은 Tailwind 기본 4px 단위를 그대로 써요.
      space/4 = 1, space/8 = 2, space/12 = 3, space/16 = 4, space/24 = 6, space/32 = 8
      예) gap-4 = 16px, p-6 = 24px */

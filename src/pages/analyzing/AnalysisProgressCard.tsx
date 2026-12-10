@@ -1,73 +1,32 @@
-import { Check } from 'lucide-react'
+import { Check, Loader } from 'lucide-react'
 import { ProgressBar } from '@/components/ui'
-import { cn } from '@/lib/cn'
 import { formatDuration } from '@/lib/format'
 import type { AnalysisJobResponse } from '@/types/analysisJob'
-import {
-  ANALYSIS_STEPS,
-  getActiveStepIndex,
-  getCompletedDurationSeconds,
-  getStepStatus,
-  type AnalysisStep,
-  type StepStatus,
-} from './analysisSteps'
+import { getCompletedDurationSeconds, getProgressMessage } from './analysisSteps'
 
-/** Checkbox 와 같은 모양이지만 누를 수 없는 단계 표시 */
-function StepIcon({ status }: { status: StepStatus }) {
+/** 진행률을 모를 때 — 막대가 왼쪽에서 오른쪽으로 계속 흘러가요. */
+function IndeterminateBar({ label }: { label: string }) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-sm border-2',
-        status === 'done' && 'border-brand bg-brand text-surface',
-        status === 'active' && 'border-brand bg-surface',
-        status === 'pending' && 'border-line-strong bg-surface',
-      )}
+    <div
+      role="progressbar"
+      aria-label={label}
+      className="mt-4 h-2 overflow-hidden rounded-full bg-brand-soft"
     >
-      {status === 'done' && <Check className="size-3.5" strokeWidth={3} />}
-      {status === 'active' && <span className="size-2 rounded-full bg-brand" />}
-    </span>
+      <span
+        aria-hidden
+        // 움직임 줄이기를 켠 사용자에겐 가운데에 멈춘 막대로 보여요.
+        className="mx-auto block h-full w-2/5 rounded-full bg-brand motion-safe:mx-0 motion-safe:animate-indeterminate"
+      />
+    </div>
   )
 }
 
-const STATUS_TEXT: Record<StepStatus, string> = {
-  done: '완료',
-  active: '진행 중',
-  pending: '대기',
-}
-
-function StepItem({ step, status }: { step: AnalysisStep; status: StepStatus }) {
-  return (
-    <li aria-current={status === 'active' ? 'step' : undefined} className="flex gap-3.5">
-      <StepIcon status={status} />
-      <div className="min-w-0">
-        <p
-          className={cn(
-            'type-body-15',
-            status === 'done' && 'text-ink',
-            status === 'active' && 'text-brand',
-            status === 'pending' && 'text-ink-disabled',
-          )}
-        >
-          {step.label}
-          <span className="sr-only"> ({STATUS_TEXT[status]})</span>
-        </p>
-        {status !== 'pending' && step.detail && (
-          <p className="type-caption text-ink-2">{step.detail}</p>
-        )}
-      </div>
-    </li>
-  )
-}
-
+/** 기능 2.2 · 퍼센트 없이 지금 하는 일을 글로 보여 주는 분석 진행 카드 */
 export function AnalysisProgressCard({ job }: { job: AnalysisJobResponse | null }) {
   const done = job?.status === 'SUCCEEDED'
-  const activeIndex = getActiveStepIndex(job)
   const duration = getCompletedDurationSeconds(job)
-  const heading = done
-    ? '분석이 끝났어요'
-    : (ANALYSIS_STEPS[activeIndex]?.heading ??
-      (job ? '분석이 진행 중이에요' : '분석 상태를 확인하고 있어요'))
+  const heading = done ? '분석이 끝났어요' : '공고문을 분석하고 있어요'
+  const message = getProgressMessage(job)
 
   return (
     <section aria-busy={!done} className="rounded-xl bg-surface p-6">
@@ -77,26 +36,26 @@ export function AnalysisProgressCard({ job }: { job: AnalysisJobResponse | null 
           <p className="shrink-0 type-caption text-ink-2">{formatDuration(duration)} 소요</p>
         )}
       </div>
+      {job && <p className="mt-1 truncate type-caption text-ink-2">{job.fileName}</p>}
+
       {done ? (
-        <ProgressBar value={100} label="분석 완료" className="mt-4" />
+        <ProgressBar value={100} label="분석 완료" className="mt-4 bg-brand-soft" />
       ) : (
-        <div
-          role="progressbar"
-          aria-label={heading}
-          className="mt-4 h-2 overflow-hidden rounded-full bg-brand-soft"
-        >
-          <span
-            aria-hidden
-            className="mx-auto block h-full w-1/3 rounded-full bg-brand motion-safe:animate-pulse"
-          />
-        </div>
+        <IndeterminateBar label={heading} />
       )}
-      {activeIndex >= 0 && (
-        <ol className="mt-6 flex flex-col gap-7 px-2">
-          {ANALYSIS_STEPS.map((step, index) => (
-            <StepItem key={step.label} step={step} status={getStepStatus(index, activeIndex)} />
-          ))}
-        </ol>
+
+      <p role="status" className="mt-4 flex items-center gap-2 type-body-14 text-ink">
+        {done ? (
+          <Check aria-hidden className="size-4 shrink-0 text-brand" strokeWidth={2.5} />
+        ) : (
+          <Loader aria-hidden className="size-4 shrink-0 text-brand motion-safe:animate-spin" />
+        )}
+        {message}
+      </p>
+      {!done && (
+        <p className="mt-1.5 type-caption text-ink-2">
+          문서의 분량과 복잡도에 따라 분석 시간이 달라질 수 있어요.
+        </p>
       )}
     </section>
   )
