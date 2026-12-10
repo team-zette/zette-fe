@@ -15,19 +15,23 @@ export interface MemberTableProps {
 
 export function MemberTable({ members, onStatusChange }: MemberTableProps) {
   return (
-    <div className="rounded-xl bg-surface">
-      <table className="w-full table-fixed">
+    <div className="overflow-x-auto rounded-xl bg-surface">
+      <table className="w-full min-w-[640px] table-fixed">
         <caption className="sr-only">회원 목록</caption>
         <colgroup>
-          <col className="w-1/4" />
-          <col className="w-1/4" />
-          <col className="w-1/4" />
-          <col className="w-1/4" />
+          <col className="w-[14%]" />
+          <col className="w-[34%]" />
+          <col className="w-[18%]" />
+          <col className="w-[16%]" />
+          <col className="w-[18%]" />
         </colgroup>
         <thead className="border-b border-line">
           <tr>
             <th scope="col" className={TH}>
               회원 ID
+            </th>
+            <th scope="col" className={TH}>
+              이메일
             </th>
             <th scope="col" className={TH}>
               가입일
@@ -43,7 +47,7 @@ export function MemberTable({ members, onStatusChange }: MemberTableProps) {
         <tbody className="divide-y divide-line">
           {members.length === 0 && (
             <tr>
-              <td colSpan={4} className="py-16 text-center type-body-14 text-ink-2">
+              <td colSpan={5} className="py-16 text-center type-body-14 text-ink-2">
                 찾는 회원이 없어요.
               </td>
             </tr>
@@ -57,6 +61,7 @@ export function MemberTable({ members, onStatusChange }: MemberTableProps) {
               <th scope="row" className={cn(TD, 'text-left font-normal text-ink-2')}>
                 {member.userId}
               </th>
+              <td className={cn(TD, 'break-all')}>{member.email ?? '—'}</td>
               <td className={TD}>{formatFullDate(member.createdAt)}</td>
               <td className={TD}>
                 <Badge tone={STATUS_TONE[member.status]}>{STATUS_LABEL[member.status]}</Badge>

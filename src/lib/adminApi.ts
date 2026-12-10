@@ -16,10 +16,12 @@ export function getAdminUsers(
   page: number,
   size: number,
   filter: MemberFilter,
+  email: string,
   signal: AbortSignal,
 ) {
   const query = new URLSearchParams({ page: String(page), size: String(size) })
   if (filter !== 'ALL') query.set('status', filter)
+  if (email.trim()) query.set('email', email.trim())
   return api<AdminUserListResponse>(`/api/admin/users?${query}`, { signal })
 }
 

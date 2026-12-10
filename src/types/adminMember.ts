@@ -4,6 +4,7 @@ export type MemberFilter = 'ALL' | MemberStatus
 
 export interface AdminMember {
   userId: number
+  email: string | null
   status: MemberStatus
   createdAt: string
 }
@@ -13,6 +14,7 @@ export interface AdminUserListResponse {
   page: number
   size: number
   totalElements: number
+  statusCounts: { active: number; suspended: number }
 }
 
 export interface UpdateUserStatusRequest {
