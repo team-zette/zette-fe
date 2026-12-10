@@ -11,8 +11,8 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ReviewPage } from '@/pages/review/ReviewPage'
 import { SchedulePage } from '@/pages/SchedulePage'
 import { UploadPage } from '@/pages/upload/UploadPage'
-import { MembersPage } from '@/pages/admin/MembersPage'
-import { StatsPage } from '@/pages/admin/StatsPage'
+import { MembersPage } from '@/pages/admin/members/MembersPage'
+import { StatsPage } from '@/pages/admin/stats/StatsPage'
 /**
  * 화면 주소 (기능명세서 ID)
  *  /login                     1.1 로그인
