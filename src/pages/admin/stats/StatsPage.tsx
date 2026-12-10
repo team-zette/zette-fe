@@ -5,6 +5,7 @@ import { getAdminStatistics } from '@/lib/adminApi'
 import type { StatsPeriod } from '@/types/adminStats'
 import { AdminRequestError } from '../AdminRequestError'
 import { useAdminQuery } from '../useAdminQuery'
+import { AnalysisBreakdowns } from './AnalysisBreakdowns'
 import { FileTypeTable } from './FileTypeTable'
 import { PeriodSelector } from './PeriodSelector'
 import { SummaryCards } from './SummaryCards'
@@ -58,14 +59,10 @@ export function StatsPage() {
             </p>
           )}
           <SummaryCards stats={state.data} />
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
-            {['일별 분석 요청', '실패 원인'].map((title) => (
-              <Card key={title} className="flex flex-col gap-3 px-5 py-5">
-                <h2 className="type-heading-17 text-ink">{title}</h2>
-                <p className="type-body-14 text-ink-2">통계 미제공</p>
-              </Card>
-            ))}
-          </div>
+          <AnalysisBreakdowns
+            daily={state.data.analysis.daily}
+            failureByCode={state.data.analysis.failureByCode}
+          />
           <FileTypeTable fileTypes={state.data.analysis.byFileType} />
         </>
       )}

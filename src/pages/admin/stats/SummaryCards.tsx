@@ -83,7 +83,7 @@ export function SummaryCards({ stats }: { stats: AdminStatisticsResponse }) {
       <SummaryCard
         label="처리시간 p50 · p95"
         metrics={[durationMetric(analysis.durationMs.p50), durationMetric(analysis.durationMs.p95)]}
-        caption="종료된 요청의 소요 시간"
+        caption="성공한 작업의 접수부터 완료까지"
       />
     </section>
   )

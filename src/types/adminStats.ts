@@ -10,6 +10,12 @@ export interface AnalysisCounts {
 
 export interface FileTypeStats extends AnalysisCounts {
   fileType: 'PDF' | 'HWP' | 'DOCX' | 'IMAGE'
+  durationMs: AnalysisDuration
+}
+
+export interface AnalysisDuration {
+  p50: number | null
+  p95: number | null
 }
 
 export interface AdminStatisticsResponse {
@@ -20,8 +26,10 @@ export interface AdminStatisticsResponse {
   analysis: AnalysisCounts & {
     successRate: number | null
     successRateDenominator: number
-    durationMs: { p50: number | null; p95: number | null }
+    durationMs: AnalysisDuration
     byFileType: FileTypeStats[]
+    daily: { date: string; requestCount: number }[]
+    failureByCode: { failureCode: string; count: number }[]
   }
   hasData: boolean
 }

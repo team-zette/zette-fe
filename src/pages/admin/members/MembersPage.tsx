@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card, FilterChip } from '@/components/ui'
+import { Card, FilterChip, Input } from '@/components/ui'
 import { getAdminUsers } from '@/lib/adminApi'
 import { formatNumber } from '@/lib/format'
 import type { AdminMember, MemberFilter, MemberStatus } from '@/types/adminMember'
@@ -14,13 +14,14 @@ import { StatusToast } from './StatusToast'
 
 export function MembersPage() {
   const [filter, setFilter] = useState<MemberFilter>('ALL')
+  const [email, setEmail] = useState('')
   const [page, setPage] = useState(1)
   const [change, setChange] = useState<{ member: AdminMember; status: MemberStatus } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
   const load = useCallback(
-    (signal: AbortSignal) => getAdminUsers(page - 1, PAGE_SIZE, filter, signal),
-    [page, filter],
+    (signal: AbortSignal) => getAdminUsers(page - 1, PAGE_SIZE, filter, email, signal),
+    [page, filter, email],
   )
   const { state, reload } = useAdminQuery(load)
   const data = state.status === 'success' ? state.data : null
@@ -34,6 +35,18 @@ export function MembersPage() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-[26px]">
       <PageHeader crumb="관리자 > 회원 관리" title="회원 관리" />
+
+      <label className="flex w-full max-w-xs flex-col gap-1 type-body-14 text-ink">
+        이메일 검색
+        <Input
+          type="search"
+          value={email}
+          onChange={(event) => {
+            setEmail(event.currentTarget.value)
+            setPage(1)
+          }}
+        />
+      </label>
 
       <div role="group" aria-label="상태로 거르기" className="flex flex-wrap gap-2">
         {FILTERS.map(({ value, label }) => (
@@ -49,6 +62,13 @@ export function MembersPage() {
           </FilterChip>
         ))}
       </div>
+      {data?.statusCounts && (
+        <p className="type-body-13 text-ink-2">
+          전체 회원 상태 · {STATUS_LABEL.ACTIVE} {formatNumber(data.statusCounts.active)}명 ·{' '}
+          {STATUS_LABEL.SUSPENDED}{' '}
+          {formatNumber(data.statusCounts.suspended)}명
+        </p>
+      )}
 
       {(state.status === 'loading' || outOfRange) && (
         <Card className="px-5 py-8">
@@ -73,6 +93,7 @@ export function MembersPage() {
           />
           <div className="flex items-center justify-between gap-4">
             <p className="type-body-13 text-ink-2">
+              현재 조건에 맞는 회원{' '}
               {data.items.length === 0
                 ? '0명'
                 : `${data.page * data.size + 1}–${data.page * data.size + data.items.length} / ${formatNumber(data.totalElements)}명`}

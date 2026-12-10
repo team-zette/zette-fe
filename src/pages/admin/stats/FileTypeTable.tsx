@@ -7,11 +7,17 @@ const TH = 'py-3 text-left font-normal type-body-13 text-ink-2'
 const TD = 'py-3.5 type-body-14 text-ink'
 const FILE_TYPE_LABEL = { PDF: 'PDF', HWP: 'HWP', DOCX: 'DOCX', IMAGE: '이미지' }
 
+function formatDuration(ms: number | null | undefined) {
+  return ms == null ? '—' : `${formatNumber(ms / 1000)}초`
+}
+
 export function FileTypeTable({ fileTypes }: { fileTypes: FileTypeStats[] }) {
   return (
     <Card className="overflow-x-auto px-5 py-2">
       <table className="w-full min-w-[760px] table-fixed">
-        <caption className="sr-only">파일 형식별 분석 통계</caption>
+        <caption className="pt-2 text-left type-body-13 text-ink-2">
+          파일 형식별 처리시간은 성공한 작업의 접수부터 완료까지예요.
+        </caption>
         <thead className="border-b border-line">
           <tr>
             {[
@@ -57,7 +63,9 @@ export function FileTypeTable({ fileTypes }: { fileTypes: FileTypeStats[] }) {
                     </div>
                   )}
                 </td>
-                <td className={`${TD} text-ink-2`}>미제공</td>
+                <td className={TD}>
+                  {formatDuration(row.durationMs?.p50)} · {formatDuration(row.durationMs?.p95)}
+                </td>
               </tr>
             )
           })}
