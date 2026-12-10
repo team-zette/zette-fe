@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { RefreshCw } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { AIBubble, Button } from '@/components/ui'
+import { AIBubble, Button, Card } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { formatShortDate, formatTime } from '@/lib/format'
 import { getDisplayTitle } from '@/pages/documents/documentList'
@@ -16,6 +17,9 @@ import {
   type ReviewFilter,
   type ReviewItem,
 } from './reviewItems'
+import { PendingChangesDialog } from './PendingChangesDialog'
+import type { PendingDecision } from './pendingChanges'
+import { usePendingChanges } from './usePendingChanges'
 import { useReviewResult } from './useReviewResult'
 
 function getLoadErrorMessage(error: unknown) {
@@ -40,7 +44,16 @@ export function ReviewPage() {
   const validJobId = Number.isInteger(jobId) && jobId > 0
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
-  const review = useReviewResult(jobId)
+  const pending = usePendingChanges(jobId)
+  const [pendingOpen, setPendingOpen] = useState(false)
+  const review = useReviewResult(jobId, {
+    // 다시 확정해서 이미 만든 체크리스트 · 일정과 달라지면 바로 물어봐요.
+    onPendingChanges: () => {
+      void pending.reload().then((items) => {
+        if (items && items.length > 0) setPendingOpen(true)
+      })
+    },
+  })
   const [filter, setFilter] = useState<ReviewFilter>('all')
   const [selectedId, setSelectedId] = useState<number>()
   const [creating, setCreating] = useState(false)
@@ -121,6 +134,16 @@ export function ReviewPage() {
     }
   }
 
+  async function handleResolve(decisions: Record<number, PendingDecision>) {
+    const remaining = await pending.resolve(decisions)
+    if (remaining && remaining.length === 0) setPendingOpen(false)
+  }
+
+  function closePending() {
+    setPendingOpen(false)
+    pending.clearError()
+  }
+
   const footerMessage = review.actionError ?? createError
 
   return (
@@ -143,6 +166,18 @@ export function ReviewPage() {
           {reviewRequiredCount > 0 && `검토가 필요한 ${reviewRequiredCount}개를 먼저 봐 주세요. `}
           <strong>확정한 항목만</strong> 체크리스트와 일정에 들어가요.
         </AIBubble>
+
+        {pending.changes.length > 0 && !pendingOpen && (
+          <Card tone="emphasis" role="status" className="flex items-center gap-3">
+            <RefreshCw aria-hidden className="size-4 shrink-0 text-review-ink" />
+            <p className="min-w-0 flex-1 type-body-14 text-ink">
+              체크리스트·일정에 아직 반영하지 않은 변경이 {pending.changes.length}개 있어요.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => setPendingOpen(true)}>
+              확인하기
+            </Button>
+          </Card>
+        )}
 
         <ReviewItemList
           items={items}
@@ -212,14 +247,25 @@ export function ReviewPage() {
           item={selectedItem}
           pending={pendingIds.has(selectedItem.itemId)}
           inputRef={inputRef}
-          onConfirm={(value) => {
+          onConfirm={(value, normalizedValue) => {
             setCreated(null)
-            void review.saveAndConfirm(selectedItem, value)
+            void review.saveAndConfirm(selectedItem, value, normalizedValue)
           }}
           onExclude={() => {
             setCreated(null)
             void review.excludeItem(selectedItem)
           }}
+        />
+      )}
+
+      {pendingOpen && pending.changes.length > 0 && (
+        <PendingChangesDialog
+          changes={pending.changes}
+          items={items}
+          saving={pending.saving}
+          error={pending.error}
+          onSave={(decisions) => void handleResolve(decisions)}
+          onClose={closePending}
         />
       )}
     </>

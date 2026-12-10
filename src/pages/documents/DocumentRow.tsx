@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -54,11 +54,19 @@ function DeadlineCell({ item }: { item: AnalysisJobListItem }) {
   )
 }
 
-export function DocumentRow({ item }: { item: AnalysisJobListItem }) {
+export interface DocumentRowProps {
+  item: AnalysisJobListItem
+  /** 쓰레기통 버튼 — TODO: 문서 삭제 API(DELETE /api/analysis-jobs/{jobId}) 연결 */
+  onDelete?: (item: AnalysisJobListItem) => void
+}
+
+export function DocumentRow({ item, onDelete }: DocumentRowProps) {
   const state = getDocumentState(item)
+  const title = getDisplayTitle(item)
 
   return (
-    <li className="border-t border-line">
+    // 버튼은 링크 안에 넣을 수 없어서, 행 위에 겹쳐 올려요.
+    <li className="relative border-t border-line">
       <Link
         to={getDocumentLink(item)}
         className={cn(
@@ -72,7 +80,7 @@ export function DocumentRow({ item }: { item: AnalysisJobListItem }) {
             {getFileType(item.fileName)}
           </span>
           <div className="min-w-0">
-            <p className="truncate type-body-15 text-ink">{getDisplayTitle(item)}</p>
+            <p className="truncate type-body-15 text-ink">{title}</p>
             <p className="truncate type-caption text-ink-2">{getSummaryText(item)}</p>
           </div>
         </div>
@@ -81,8 +89,20 @@ export function DocumentRow({ item }: { item: AnalysisJobListItem }) {
         </div>
         <p className="type-body-14 text-ink-2">{formatDate(item.completedAt ?? item.createdAt)}</p>
         <DeadlineCell item={item} />
-        <ChevronRight aria-hidden className="size-4 text-ink-2" />
+        {/* 쓰레기통 버튼 자리 */}
+        <span aria-hidden />
       </Link>
+      <button
+        type="button"
+        aria-label={`${title} 삭제`}
+        // 분석 중인 문서는 서버가 삭제를 막아요. (409 ANALYSIS_IN_PROGRESS)
+        disabled={state === 'processing'}
+        title={state === 'processing' ? '분석이 끝난 뒤 삭제할 수 있어요.' : undefined}
+        onClick={() => onDelete?.(item)}
+        className="absolute top-1/2 right-3 grid size-9 -translate-y-1/2 place-items-center rounded-sm text-ink-2 transition-colors hover:bg-line hover:text-ink focus-visible:outline-2 focus-visible:outline-brand disabled:pointer-events-none disabled:text-ink-disabled"
+      >
+        <Trash2 aria-hidden className="size-4" />
+      </button>
     </li>
   )
 }

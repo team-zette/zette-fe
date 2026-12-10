@@ -50,7 +50,7 @@ export const URGENT_DAYS = 9
 
 /** 표 머리줄과 행이 같이 쓰는 열 배치 */
 export const TABLE_GRID =
-  'grid grid-cols-[minmax(0,1fr)_11rem_7.5rem_11rem_1rem] items-center gap-4'
+  'grid grid-cols-[minmax(0,1fr)_11rem_7.5rem_11rem_2.25rem] items-center gap-4'
 
 function splitExtension(fileName: string) {
   const dot = fileName.lastIndexOf('.')
