@@ -90,6 +90,18 @@ export function formatPeriod(
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
+/**
+ * 날짜 입력칸(<input type="date|time">)에 넣을 한국 시간 값
+ *   '2026-12-20'                → { date: '2026-12-20', time: '' }
+ *   '2026-12-20T18:00:00+09:00' → { date: '2026-12-20', time: '18:00' }
+ */
+export function toKstDateInput(iso: string): { date: string; time: string } {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return { date: iso, time: '' }
+  const d = kstParts(iso)
+  if (Number.isNaN(d.year)) return { date: '', time: '' }
+  return { date: `${d.year}-${pad2(d.month)}-${pad2(d.day)}`, time: `${d.hour}:${d.minute}` }
+}
+
 /** 2026.08.14 — 연도까지 0을 채워서 (관리자 화면 표) */
 export function formatFullDate(input: DateInput): string {
   const d = kstParts(input)

@@ -95,6 +95,50 @@ export interface UpdateAnalysisItemRequest {
 /** POST /api/analysis-jobs/{jobId}/confirm */
 export interface ConfirmAnalysisItemsResponse {
   confirmedItemIds: number[]
-  /** 반영 대기 기능 전까지 항상 0 */
+  /** 이 문서의 처리 전 반영 대기 변경 수 (이번 확정으로 생긴 것 포함) */
   pendingChangeCount: number
+}
+
+/** 체크리스트 항목의 반영 대기 값 */
+export interface PendingChecklistValue {
+  name: string
+}
+
+/** 일정의 반영 대기 값. 날짜는 2026-10-20 또는 2026-10-09T18:00:00+09:00 */
+export interface PendingScheduleValue {
+  type: string
+  name: string
+  startDate: string | null
+  endDate: string | null
+  deadline: string | null
+}
+
+interface PendingChangeBase {
+  changeId: number
+  /** 변경을 일으킨 분석 항목 ID */
+  sourceItemId: number
+  /** 대상 체크리스트 항목 ID 또는 일정 ID */
+  targetId: number
+  changeType: 'UPDATE' | 'DELETE'
+}
+
+/**
+ * 반영 대기 변경 — 체크리스트 · 일정을 만든 뒤 항목을 다시 확정하면 생겨요.
+ * after 는 이름 · 날짜 중 실제로 바뀐 부분만 반영돼 있고, 삭제(DELETE)면 null 이에요.
+ */
+export type PendingChange =
+  | (PendingChangeBase & {
+      targetType: 'CHECKLIST_ITEM'
+      before: PendingChecklistValue
+      after: PendingChecklistValue | null
+    })
+  | (PendingChangeBase & {
+      targetType: 'SCHEDULE'
+      before: PendingScheduleValue
+      after: PendingScheduleValue | null
+    })
+
+/** GET · POST(resolve) /api/analysis-jobs/{jobId}/pending-changes — 변경 ID 오름차순 */
+export interface PendingChangeListResponse {
+  items: PendingChange[]
 }

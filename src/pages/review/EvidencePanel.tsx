@@ -1,8 +1,20 @@
 import { Fragment, useId, useState, type ReactNode, type Ref } from 'react'
 import { Lock, Quote, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Card, Input } from '@/components/ui'
+import type { NormalizedValue } from '@/types/analysis'
 import {
-  DATE_FIELDS,
+  EMPTY_DATE_DRAFT,
+  buildNormalizedDate,
+  formatDateDraft,
+  getCurrentNormalized,
+  getDateFieldKind,
+  isSameDraft,
+  toDateDraft,
+  validateDateDraft,
+  type DateDraft,
+} from './dateValue'
+import { DateValueEditor } from './DateValueEditor'
+import {
   FIELD_LABEL,
   STATUS_LABEL,
   STATUS_TONE,
@@ -49,7 +61,8 @@ export interface EvidencePanelProps {
   pending: boolean
   /** 목록의 '수정'을 누르면 이 입력창으로 포커스를 옮겨요. */
   inputRef: Ref<HTMLInputElement>
-  onConfirm: (value: string) => void
+  /** 날짜 항목은 달력에서 고른 구조화 값을 같이 넘겨요. 글자 항목은 undefined */
+  onConfirm: (value: string, normalizedValue?: NormalizedValue | null) => void
   onExclude: () => void
 }
 
@@ -66,9 +79,33 @@ export function EvidencePanel({
   const value = draft.trim()
   const status = getReviewStatus(item)
   const locationParts = getLocationParts(item)
-  // 날짜 글자를 고치면 구조화된 날짜가 비어서 일정에 들어가지 않아요.
-  const dateEdited =
-    DATE_FIELDS.includes(item.field) && value !== '' && value !== (item.sourceValue ?? '')
+
+  // 기간 · 최종 마감일은 달력으로 고쳐요.
+  const dateKind = getDateFieldKind(item.field)
+  const [initialDates] = useState(() => (dateKind ? toDateDraft(dateKind, item) : EMPTY_DATE_DRAFT))
+  const [dates, setDates] = useState(initialDates)
+  // 글자를 직접 고치기 전까지는 고른 날짜로 글자를 자동으로 채워요.
+  const [memoTouched, setMemoTouched] = useState(false)
+  const dateError = dateKind ? validateDateDraft(dateKind, dates) : null
+
+  function handleDatesChange(next: DateDraft) {
+    setDates(next)
+    if (!dateKind || memoTouched) return
+    const auto = formatDateDraft(dateKind, next)
+    if (auto) setDraft(auto)
+  }
+
+  function handleConfirm() {
+    if (!dateKind) {
+      onConfirm(value)
+      return
+    }
+    // 달력을 안 건드렸으면 지금 구조화 값(AI 값 포함)을 그대로 써요.
+    const normalized = isSameDraft(dates, initialDates)
+      ? getCurrentNormalized(item)
+      : buildNormalizedDate(dateKind, dates)
+    onConfirm(value, normalized)
+  }
 
   return (
     <aside
@@ -137,25 +174,35 @@ export function EvidencePanel({
         />
       </div>
 
-      <div>
-        <label htmlFor={draftId} className="type-caption text-ink-2">
-          내 수정값
-        </label>
-        <Input
-          id={draftId}
-          ref={inputRef}
-          value={draft}
-          placeholder="확정할 값을 입력해 주세요"
-          onChange={(event) => setDraft(event.target.value)}
-          error={value === ''}
-          className="mt-1.5"
+      {dateKind ? (
+        <DateValueEditor
+          kind={dateKind}
+          dates={dates}
+          onDatesChange={handleDatesChange}
+          memo={draft}
+          onMemoChange={(memo) => {
+            setMemoTouched(true)
+            setDraft(memo)
+          }}
+          inputRef={inputRef}
+          dateError={dateError}
         />
-        {dateEdited && (
-          <p className="mt-1.5 type-caption text-ink-2">
-            날짜를 직접 고친 항목은 아직 일정에 자동으로 들어가지 않아요.
-          </p>
-        )}
-      </div>
+      ) : (
+        <div>
+          <label htmlFor={draftId} className="type-caption text-ink-2">
+            내 수정값
+          </label>
+          <Input
+            id={draftId}
+            ref={inputRef}
+            value={draft}
+            placeholder="확정할 값을 입력해 주세요"
+            onChange={(event) => setDraft(event.target.value)}
+            error={value === ''}
+            className="mt-1.5"
+          />
+        </div>
+      )}
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
         <div className="flex gap-2">
@@ -171,8 +218,8 @@ export function EvidencePanel({
             variant="brand"
             size="lg"
             className="flex-1"
-            disabled={pending || value === ''}
-            onClick={() => onConfirm(value)}
+            disabled={pending || value === '' || !!dateError}
+            onClick={handleConfirm}
           >
             {pending ? '저장하는 중…' : '이 값으로 확정'}
           </Button>
