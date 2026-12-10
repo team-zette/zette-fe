@@ -6,6 +6,7 @@ import {
   STATUS_TONE,
   getDisplayValue,
   getEmptyValueText,
+  getItemStatusDescription,
   getLocationText,
   getReviewStatus,
   type ReviewItem,
@@ -13,7 +14,8 @@ import {
 } from './reviewItems'
 
 const ROW_BG: Record<ReviewStatus, string> = {
-  needs_review: 'bg-surface hover:bg-surface-soft',
+  awaiting_confirmation: 'bg-surface hover:bg-surface-soft',
+  needs_review: 'bg-review-soft',
   reconfirm: 'bg-reconfirm-soft',
   confirmed: 'bg-surface hover:bg-surface-soft',
   excluded: 'bg-surface hover:bg-surface-soft',
@@ -64,15 +66,17 @@ export function ReviewRow({
 }: ReviewRowProps) {
   const status = getReviewStatus(item)
   const value = getDisplayValue(item)
+  const extractionStatus = value ? getItemStatusDescription(item) : undefined
   // AI가 검토가 필요하다고 한 항목만 노란 배경으로 강조해요.
-  const highlighted = status === 'needs_review' && item.reviewRequired
+  const highlighted = status === 'needs_review'
+  const isDraft = highlighted || status === 'awaiting_confirmation'
 
   return (
     <li
       aria-busy={pending || undefined}
       className={cn(
         'flex items-center gap-3 border-l-4 py-3 pr-4 transition-colors',
-        highlighted ? 'bg-review-soft' : ROW_BG[status],
+        ROW_BG[status],
         selected ? (highlighted ? 'border-review' : 'border-brand') : 'border-transparent',
       )}
     >
@@ -94,12 +98,15 @@ export function ReviewRow({
           >
             {value || getEmptyValueText(item)}
           </span>
-          <span className="block type-caption text-ink-2">{getLocationText(item)}</span>
+          {extractionStatus && (
+            <span className="block type-caption text-ink-2">{extractionStatus}</span>
+          )}
+          <span className="block truncate type-caption text-ink-2">{getLocationText(item)}</span>
         </span>
       </button>
 
       <div className="flex shrink-0 items-center gap-1">
-        {status === 'needs_review' && (
+        {isDraft && (
           <>
             <TextButton onClick={onEdit} disabled={pending}>
               수정
@@ -140,9 +147,16 @@ export function ReviewRow({
           </>
         )}
         {status === 'excluded' && (
-          <TextButton onClick={onRevert} disabled={pending}>
-            되돌리기
-          </TextButton>
+          <>
+            <TextButton onClick={onRevert} disabled={pending}>
+              되돌리기
+            </TextButton>
+            {item.confirmationStatus === 'DRAFT' && (
+              <Button variant="outline" size="sm" disabled={pending} onClick={onConfirm}>
+                제외 확정
+              </Button>
+            )}
+          </>
         )}
       </div>
     </li>

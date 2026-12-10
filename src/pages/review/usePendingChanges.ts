@@ -16,6 +16,7 @@ export function usePendingChanges(jobId: number) {
     async (signal?: AbortSignal) => {
       try {
         const response = await fetchPendingChanges(jobId, signal)
+        if (signal?.aborted) return null
         setChanges(response.items)
         return response.items
       } catch {
