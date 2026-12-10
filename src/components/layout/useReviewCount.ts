@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { fetchAnalysisJobs } from '@/lib/analysisJobs'
 
+const REFRESH_EVENT = 'zette:review-count-refresh'
+
+/** 화면을 옮기지 않고 문서 수가 바뀌었을 때(문서 삭제 등) 배지를 다시 불러오게 해요. */
+export function refreshReviewCount() {
+  window.dispatchEvent(new Event(REFRESH_EVENT))
+}
+
 /**
  * 사이드바 '검토 N' 배지 숫자 — 확정하지 않은 항목이 남은 문서 수 (재확정 필요 포함)
  * 내 문서 목록의 '확정 전' 필터 숫자와 같아요.
@@ -11,6 +18,13 @@ import { fetchAnalysisJobs } from '@/lib/analysisJobs'
 export function useReviewCount() {
   const { pathname } = useLocation()
   const [count, setCount] = useState<number | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    const handleRefresh = () => setRefreshKey((key) => key + 1)
+    window.addEventListener(REFRESH_EVENT, handleRefresh)
+    return () => window.removeEventListener(REFRESH_EVENT, handleRefresh)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -21,7 +35,7 @@ export function useReviewCount() {
         if (!controller.signal.aborted) setCount(null)
       })
     return () => controller.abort()
-  }, [pathname])
+  }, [pathname, refreshKey])
 
   return count
 }

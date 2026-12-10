@@ -43,6 +43,15 @@ export function fetchAnalysisJob(jobId: number, signal?: AbortSignal) {
   return api<AnalysisJobResponse>(`/api/analysis-jobs/${jobId}`, { signal })
 }
 
+/**
+ * 문서 삭제 — DELETE /api/analysis-jobs/{jobId} (204)
+ * 이 문서로 만든 체크리스트 · 일정 · 반영 대기 변경도 서버에서 함께 지워져요.
+ * 분석 중이면 409 ANALYSIS_IN_PROGRESS 로 막혀요.
+ */
+export function deleteAnalysisJob(jobId: number) {
+  return api<void>(`/api/analysis-jobs/${jobId}`, { method: 'DELETE' })
+}
+
 /** 분석 결과와 근거 — GET /api/analysis-jobs/{jobId}/result */
 export function fetchAnalysisResult(jobId: number, signal?: AbortSignal) {
   return api<AnalysisResultResponse>(`/api/analysis-jobs/${jobId}/result`, { signal })

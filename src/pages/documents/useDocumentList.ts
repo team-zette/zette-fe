@@ -92,8 +92,32 @@ export function useDocumentList(filter: AnalysisJobListFilter, keyword: string) 
     }
   }
 
+  /**
+   * 삭제한 문서를 목록에서 빼요. 불러온 페이지는 그대로 두고,
+   * 필터 숫자만 1개짜리 요청으로 새로 받아요. (실패하면 다음 새로고침 때 맞춰져요)
+   */
+  function removeItem(jobId: number) {
+    const requestId = requestIdRef.current
+    setState((current) => ({
+      ...current,
+      items: current.items.filter((item) => item.jobId !== jobId),
+      totalElements: Math.max(current.totalElements - 1, 0),
+    }))
+    fetchAnalysisJobs({ filter, keyword, page: 0, size: 1 })
+      .then((response) => {
+        if (requestId !== requestIdRef.current) return
+        setState((current) => ({
+          ...current,
+          counts: response.counts,
+          totalElements: response.totalElements,
+        }))
+      })
+      .catch(() => {})
+  }
+
   return {
     ...state,
+    removeItem,
     hasMore: state.status === 'success' && state.items.length < state.totalElements,
     isLoadingMore,
     loadMoreFailed,
