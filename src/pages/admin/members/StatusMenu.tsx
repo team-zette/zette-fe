@@ -5,21 +5,20 @@ import type { MemberStatus } from '@/types/adminMember'
 import { STATUS_LABEL, STATUS_OPTIONS } from './membersData'
 
 export interface StatusMenuProps {
-  memberId: string
+  memberId: number
   status: MemberStatus
   onChange: (status: MemberStatus) => void
   /** 표 아래쪽 행은 메뉴가 잘리지 않게 위로 열어요. */
   openUpward?: boolean
 }
 
-/** '상태 변경' 버튼 + 드롭다운. 고르면 바로 저장돼요. */
+/** 상태 변경 모달에서 확인할 다음 상태를 선택해요. */
 export function StatusMenu({ memberId, status, onChange, openUpward = false }: StatusMenuProps) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   const menuId = useId()
-  const withdrawn = status === 'WITHDRAWN'
 
   // 바깥을 누르면 닫아요.
   useEffect(() => {
@@ -70,12 +69,10 @@ export function StatusMenu({ memberId, status, onChange, openUpward = false }: S
       <button
         ref={buttonRef}
         type="button"
-        disabled={withdrawn}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={`${memberId} 상태 변경`}
-        title={withdrawn ? '탈퇴한 회원은 상태를 바꿀 수 없어요.' : undefined}
         onClick={() => setOpen((value) => !value)}
         className={cn(
           'flex items-center gap-1 rounded-md border bg-surface px-3 py-1.5 type-body-13 text-ink transition-colors',

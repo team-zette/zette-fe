@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode } from 'react'
 import { Card } from '@/components/ui'
-import { formatNumber } from '@/lib/format'
-import type { AdminStatsSummary } from '@/types/adminStats'
-import { formatRate, getSuccessRate, splitSeconds } from './statsData'
+import { daysUntil, formatNumber } from '@/lib/format'
+import type { AdminStatisticsResponse } from '@/types/adminStats'
+import { formatRate } from './statsData'
 
 interface Metric {
   value: string
@@ -41,50 +41,49 @@ function SummaryCard({
   )
 }
 
-export interface SummaryCardsProps {
-  summary: AdminStatsSummary
-  /** 하루 평균을 내기 위한 기간(일) */
-  days: number
+function durationMetric(ms: number | null): Metric {
+  return ms === null ? { value: '—' } : { value: formatNumber(ms / 1000), unit: '초' }
 }
 
-export function SummaryCards({ summary, days }: SummaryCardsProps) {
-  const failureTotal = summary.failedCount + summary.timedOutCount
-  const successRate = getSuccessRate(summary.successCount, summary.requestCount)
-  const dailyAverage = days > 0 ? summary.requestCount / days : 0
+export function SummaryCards({ stats }: { stats: AdminStatisticsResponse }) {
+  const { analysis, usage, from, to } = stats
+  const inclusiveDays = daysUntil(to, from) + 1
+  const dailyAverage = (analysis.requestCount / inclusiveDays).toFixed(1)
 
   return (
     <section aria-label="요약" className="grid grid-cols-3 gap-3 xl:grid-cols-6">
       <SummaryCard
         label="이용자"
-        metrics={[{ value: formatNumber(summary.activeUserCount), unit: '명' }]}
-        caption="기간 중 로그인"
+        metrics={[{ value: formatNumber(usage.activeUserCount), unit: '명' }]}
+        caption="기간 중 활동한 고유 이용자"
       />
       <SummaryCard
         label="분석 요청"
-        metrics={[{ value: formatNumber(summary.requestCount), unit: '건' }]}
-        caption={`하루 평균 ${dailyAverage.toFixed(1)}건`}
+        metrics={[{ value: formatNumber(analysis.requestCount), unit: '건' }]}
+        caption={`하루 평균 ${dailyAverage}건 · 처리 중 ${formatNumber(analysis.processingCount)}건 포함`}
       />
       <SummaryCard
         label="분석 성공"
-        metrics={[{ value: formatNumber(summary.successCount), unit: '건' }]}
+        metrics={[{ value: formatNumber(analysis.succeededCount), unit: '건' }]}
       />
       <SummaryCard
         label="실패 · 시간초과"
         metrics={[
-          { value: formatNumber(summary.failedCount) },
-          { value: formatNumber(summary.timedOutCount), unit: '건' },
+          { value: formatNumber(analysis.failedCount), unit: '건' },
+          { value: formatNumber(analysis.timedOutCount), unit: '건' },
         ]}
-        caption={`합계 ${formatNumber(failureTotal)}건`}
       />
       <SummaryCard
         label="성공률"
-        metrics={[{ value: formatRate(successRate), unit: '%' }]}
-        caption={`${formatNumber(summary.successCount)} / ${formatNumber(summary.requestCount)}`}
+        metrics={[
+          { value: analysis.successRate === null ? '—' : formatRate(analysis.successRate) },
+        ]}
+        caption={`성공 ${formatNumber(analysis.succeededCount)} / 종료 ${formatNumber(analysis.successRateDenominator)}건`}
       />
       <SummaryCard
         label="처리시간 p50 · p95"
-        metrics={[splitSeconds(summary.p50Seconds), splitSeconds(summary.p95Seconds)]}
-        caption="요청~결과 준비"
+        metrics={[durationMetric(analysis.durationMs.p50), durationMetric(analysis.durationMs.p95)]}
+        caption="종료된 요청의 소요 시간"
       />
     </section>
   )

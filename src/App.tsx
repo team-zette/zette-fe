@@ -14,6 +14,7 @@ import { GoogleCalendarReturn } from '@/pages/schedule/GoogleCalendarReturn'
 import { UploadPage } from '@/pages/upload/UploadPage'
 import { MembersPage } from '@/pages/admin/members/MembersPage'
 import { StatsPage } from '@/pages/admin/stats/StatsPage'
+import { AdminRoute } from '@/pages/admin/AdminRoute'
 /**
  * 화면 주소 (기능명세서 ID)
  *  /login                     1.1 로그인
@@ -26,7 +27,6 @@ import { StatsPage } from '@/pages/admin/stats/StatsPage'
  *  /admin/stats               5.2 이용·분석 통계
  *  /design-system             디자인 시스템 견본 (개발용)
  *
- * TODO: 로그인 여부에 따라 /login 으로 보내는 보호 라우트는 인증 API 연결 후 추가
  */
 export function App() {
   return (
@@ -51,11 +51,14 @@ export function App() {
             </Route>
           </Route>
 
-          {/* 관리자 페이지: 기존 구조 유지 */}
-          <Route path="admin" element={<AppLayout variant="admin" />}>
-            <Route index element={<Navigate to="/admin/stats" replace />} />
-            <Route path="stats" element={<StatsPage />} />
-            <Route path="members" element={<MembersPage />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="admin" element={<AdminRoute />}>
+              <Route element={<AppLayout variant="admin" />}>
+                <Route index element={<Navigate to="/admin/stats" replace />} />
+                <Route path="stats" element={<StatsPage />} />
+                <Route path="members" element={<MembersPage />} />
+              </Route>
+            </Route>
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />
