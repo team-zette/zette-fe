@@ -12,6 +12,35 @@ export type AnalysisFailureCode =
   | 'ANALYSIS_FAILED'
   | 'ANALYSIS_TIMED_OUT'
 
+/** 분석 중(PROCESSING)일 때의 단계. 분석 중이 아니면 null */
+export type AnalysisProcessingStage = 'QUEUED' | 'ANALYZING'
+
+/** 다시 올릴 때 안내: 다른 파일로 / 같은 파일 다시 */
+export type ReuploadGuide = 'USE_DIFFERENT_FILE' | 'RETRY_SAME_FILE'
+
+export interface AnalysisFailure {
+  code: AnalysisFailureCode
+  /** 서버 안내 문구 (예: 문서 분석에 실패했습니다.) */
+  message: string
+  reuploadGuide: ReuploadGuide
+}
+
+/** GET /api/analysis-jobs/{jobId} — 실패한 작업도 200 으로 와요. */
+export interface AnalysisJobResponse {
+  jobId: number
+  status: AnalysisJobStatus
+  /** QUEUED: 순서 기다리는 중, ANALYZING: 분석 중. PROCESSING 이 아니면 null */
+  processingStage: AnalysisProcessingStage | null
+  fileName: string
+  /** AI가 찾은 공고 제목. 못 찾았거나 분석 전이면 null */
+  title: string | null
+  createdAt: string
+  /** 처리 중이면 null */
+  completedAt: string | null
+  /** 실패 · 시간초과가 아니면 null */
+  failure: AnalysisFailure | null
+}
+
 /** POST /api/analysis-jobs 202 응답 */
 export interface CreateAnalysisJobResponse {
   jobId: number
@@ -29,6 +58,8 @@ export interface AnalysisJobListItem {
   /** AI가 찾은 공고 제목. 못 찾았거나 분석 전이면 null */
   title: string | null
   status: AnalysisJobStatus
+  /** PROCESSING 일 때만 값이 있어요. */
+  processingStage: AnalysisProcessingStage | null
   createdAt: string
   /** 처리 중이면 null */
   completedAt: string | null

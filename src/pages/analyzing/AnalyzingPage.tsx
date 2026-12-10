@@ -1,56 +1,109 @@
 import { useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router'
-import { AIBubble } from '@/components/ui'
+import { useNavigate, useParams } from 'react-router'
+import { AIBubble, Button, Card } from '@/components/ui'
+import { ApiError } from '@/lib/api'
 import { AnalysisFailedCard } from './AnalysisFailedCard'
 import { AnalysisProgressCard } from './AnalysisProgressCard'
-import { ANALYSIS_STEPS, MAX_ANALYSIS_SECONDS } from './analysisSteps'
+import { getActiveStepIndex, getElapsedSeconds } from './analysisSteps'
+import { useAnalysisJobPolling } from './useAnalysisJobPolling'
 
-// TODO: 분석 상태 API 연결 후 실제 파일 정보·진행 상태로 교체
-//       그때 ?mock=failed (실패 화면 미리 보기)도 함께 지워요.
-const MOCK_FILE = { name: '2026_청년월세지원_모집공고.pdf', pageCount: 4 }
-const MOCK_SECONDS_PER_STEP = 12
-const MOCK_TOTAL_SECONDS = MOCK_SECONDS_PER_STEP * ANALYSIS_STEPS.length
+/** 끝난 뒤 검토 화면으로 넘어가기 전에 기다리는 시간 */
+const DONE_PAUSE_MS = 800
+
+/** 로그인 풀림 · 없는 문서는 다시 확인해도 소용없어요. */
+function isFatalError(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 404)
+}
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return '로그인이 풀렸어요. 다시 로그인해 주세요.'
+    if (error.status === 404) return '문서를 찾을 수 없어요. 삭제됐거나 내 문서가 아니에요.'
+  }
+  return '분석 상태를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'
+}
+
+/** 경과 시간 표시용 — 1초마다 지금 시각을 갱신해요. */
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [active])
+  return now
+}
 
 /** 기능 2.2 · Figma 「분석 진행 화면 v1」 「분석 실패 화면 v1」 */
 export function AnalyzingPage() {
+  const { documentId } = useParams()
+  const jobId = Number(documentId)
+  const validJobId = Number.isInteger(jobId) && jobId > 0
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [retryKey, setRetryKey] = useState(0)
+  const { job, error } = useAnalysisJobPolling(jobId, retryKey)
 
-  const isFailed = searchParams.get('mock') === 'failed' || elapsedSeconds >= MAX_ANALYSIS_SECONDS
-  const isDone = elapsedSeconds >= MOCK_TOTAL_SECONDS
-  const activeIndex = Math.min(
-    ANALYSIS_STEPS.length,
-    Math.floor(elapsedSeconds / MOCK_SECONDS_PER_STEP),
-  )
-  const progress = Math.min(100, (elapsedSeconds / MOCK_TOTAL_SECONDS) * 100)
+  const isFailed = job?.status === 'FAILED' || job?.status === 'TIMED_OUT'
+  const isSucceeded = job?.status === 'SUCCEEDED'
+  const now = useNow(!!job && job.status === 'PROCESSING')
 
-  // TODO: 끝나면 검토 화면(/documents/:documentId/review)으로 이동
+  // 끝나면 꽉 찬 막대와 '분석이 끝났어요'를 잠깐 보여 주고 검토 화면으로 넘어가요.
+  // 뒤로 가기로 이 화면에 다시 오지 않게 replace 해요.
   useEffect(() => {
-    if (isDone || isFailed) return
-    const timer = setInterval(() => setElapsedSeconds((current) => current + 1), 1000)
-    return () => clearInterval(timer)
-  }, [isDone, isFailed])
+    if (!isSucceeded) return
+    const timer = window.setTimeout(
+      () => navigate(`/documents/${jobId}/review`, { replace: true }),
+      DONE_PAUSE_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [isSucceeded, jobId, navigate])
+
+  const fatalError = !validJobId ? '문서를 찾을 수 없어요.' : error ? getErrorMessage(error) : null
+  const displayName = job ? (job.title ?? job.fileName) : null
 
   return (
     <div className="flex flex-1 items-center justify-center overflow-y-auto p-8">
       <div className="flex w-[620px] flex-col gap-[18px]">
-        {isFailed ? (
+        {fatalError ? (
+          <Card role="alert" className="flex flex-col items-start gap-3">
+            <h1 className="type-heading-17 text-ink">분석 상태를 볼 수 없어요</h1>
+            <p className="type-body-14 text-ink-2">{fatalError}</p>
+            <div className="flex gap-2">
+              {validJobId && !isFatalError(error) && (
+                <Button size="sm" onClick={() => setRetryKey((key) => key + 1)}>
+                  다시 확인하기
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => navigate('/documents')}>
+                내 문서 목록으로
+              </Button>
+            </div>
+          </Card>
+        ) : isFailed ? (
           <>
             <AIBubble>다시 올리면 처음부터 다시 읽어 드릴게요.</AIBubble>
-            <AnalysisFailedCard onRetry={() => navigate('/upload')} />
+            <AnalysisFailedCard job={job} onRetry={() => navigate('/upload')} />
           </>
         ) : (
           <>
             <AIBubble>
-              <strong>{MOCK_FILE.name}</strong>({MOCK_FILE.pageCount}쪽)를 읽고 있어요. 보통 1분
-              안에 끝나요.
+              {displayName ? (
+                <>
+                  <strong>{displayName}</strong>,{' '}
+                  {isSucceeded
+                    ? '다 읽었어요. 검토 화면으로 넘어갈게요.'
+                    : job?.processingStage === 'QUEUED'
+                      ? '차례를 기다리고 있어요. 앞 문서가 끝나면 바로 읽을게요.'
+                      : '지금 읽고 있어요. 보통 1분 안에 끝나요.'}
+                </>
+              ) : (
+                '분석 상태를 확인하고 있어요.'
+              )}
             </AIBubble>
             <AnalysisProgressCard
-              activeIndex={activeIndex}
-              progress={progress}
-              elapsedSeconds={elapsedSeconds}
+              activeIndex={getActiveStepIndex(job)}
+              elapsedSeconds={job ? getElapsedSeconds(job.createdAt, now) : null}
             />
           </>
         )}
