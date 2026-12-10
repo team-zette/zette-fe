@@ -3,78 +3,147 @@ import { ApiError } from '@/lib/api'
 import { fetchAnalysisJob } from '@/lib/analysisJobs'
 import type { AnalysisJobResponse } from '@/types/analysisJob'
 
-/** 백엔드와 정한 폴링 간격 (SSE 없음) */
 export const POLL_INTERVAL_MS = 2000
-
-/** 네트워크 오류가 이만큼 이어지면 멈추고 안내해요. */
+const REQUEST_TIMEOUT_MS = 10_000
+const AUTO_POLL_LIMIT_MS = 240_000
 const MAX_CONSECUTIVE_ERRORS = 3
 
 interface PollingState {
   job: AnalysisJobResponse | null
-  /** 401 · 404 이거나 연속 실패로 멈췄을 때 */
   error: unknown
+  paused: boolean
 }
+
+const initialState: PollingState = { job: null, error: null, paused: false }
 
 function isFatal(error: unknown) {
   return error instanceof ApiError && (error.status === 401 || error.status === 404)
 }
 
-/**
- * 분석 상태를 2초마다 확인해요.
- * - PROCESSING 이 아니면(성공 · 실패 · 시간초과) 멈춰요.
- * - 탭이 숨겨지면 쉬었다가, 다시 보이면 바로 확인해요.
- * - retryKey 를 바꾸면 처음부터 다시 시작해요.
- */
+function readDeadline(key: string) {
+  try {
+    const deadline = Number(sessionStorage.getItem(key))
+    return Number.isFinite(deadline) && deadline > 0 ? deadline : null
+  } catch {
+    return null
+  }
+}
+
+function storeDeadline(key: string, deadline: number) {
+  try {
+    sessionStorage.setItem(key, String(deadline))
+  } catch {
+    // 접수 시각이 있는 응답은 저장소 없이도 같은 상한을 적용할 수 있어요.
+  }
+}
+
 export function useAnalysisJobPolling(jobId: number, retryKey = 0) {
-  const [state, setState] = useState<PollingState>({ job: null, error: null })
+  const [state, setState] = useState<PollingState>(initialState)
 
   useEffect(() => {
-    if (!Number.isInteger(jobId) || jobId < 1) return
+    if (!Number.isSafeInteger(jobId) || jobId < 1) return
 
-    const controller = new AbortController()
-    let timer: number | undefined
+    const key = `zette:analysis-poll-until:${jobId}`
+    const firstLookupDeadline = Date.now() + AUTO_POLL_LIMIT_MS
+    let deadline = Math.min(readDeadline(key) ?? firstLookupDeadline, firstLookupDeadline)
+    storeDeadline(key, deadline)
+    // 상한 이후 방문이나 수동 재확인은 조회 한 번만 허용해요.
+    const singleLookup = Date.now() >= deadline
+    let nextPoll: number | undefined
+    let limitTimer: number | undefined
+    let request: AbortController | undefined
+    let requestTimer: number | undefined
     let errorCount = 0
     let stopped = false
-    let inFlight = false
 
-    setState({ job: null, error: null })
+    setState(initialState)
+
+    function stop() {
+      stopped = true
+      window.clearTimeout(nextPoll)
+      window.clearTimeout(limitTimer)
+      window.clearTimeout(requestTimer)
+      request?.abort()
+    }
+
+    function pause() {
+      stop()
+      setState((previous) => ({ ...previous, paused: true }))
+    }
+
+    function scheduleLimit() {
+      window.clearTimeout(limitTimer)
+      limitTimer = window.setTimeout(pause, Math.max(0, deadline - Date.now()))
+    }
 
     async function poll() {
-      timer = undefined
-      if (stopped || inFlight) return
-      if (document.hidden) return // 다시 보일 때 visibilitychange 에서 이어가요.
+      if (stopped || request || document.hidden) return
+      if (!singleLookup && Date.now() >= deadline) {
+        pause()
+        return
+      }
 
-      inFlight = true
+      const controller = new AbortController()
+      request = controller
+      let timedOut = false
+      requestTimer = window.setTimeout(() => {
+        timedOut = true
+        controller.abort()
+      }, REQUEST_TIMEOUT_MS)
+
       try {
         const job = await fetchAnalysisJob(jobId, controller.signal)
+        if (stopped || controller.signal.aborted) return
         errorCount = 0
-        setState({ job, error: null })
-        if (job.status !== 'PROCESSING') stopped = true
+        if (job.status !== 'PROCESSING') {
+          setState({ job, error: null, paused: false })
+          stop()
+          return
+        }
+
+        const createdAt = Date.parse(job.createdAt)
+        if (Number.isFinite(createdAt)) {
+          deadline = Math.min(deadline, createdAt + AUTO_POLL_LIMIT_MS)
+          storeDeadline(key, deadline)
+        }
+        const paused = singleLookup || Date.now() >= deadline
+        setState({ job, error: null, paused })
+        if (paused) {
+          stop()
+          return
+        }
+        scheduleLimit()
       } catch (error) {
-        if (controller.signal.aborted) return
+        if (stopped || (controller.signal.aborted && !timedOut)) return
         errorCount += 1
-        if (isFatal(error) || errorCount >= MAX_CONSECUTIVE_ERRORS) {
-          stopped = true
-          setState((current) => ({ ...current, error }))
+        if (singleLookup || isFatal(error) || errorCount >= MAX_CONSECUTIVE_ERRORS) {
+          const lookupError = timedOut
+            ? new DOMException('Status request timed out', 'TimeoutError')
+            : error
+          setState((previous) => ({ ...previous, error: lookupError }))
+          stop()
+          return
         }
       } finally {
-        inFlight = false
+        window.clearTimeout(requestTimer)
+        request = undefined
       }
-      if (!stopped && !controller.signal.aborted) {
-        timer = window.setTimeout(() => void poll(), POLL_INTERVAL_MS)
-      }
+
+      nextPoll = window.setTimeout(() => {
+        nextPoll = undefined
+        void poll()
+      }, POLL_INTERVAL_MS)
     }
 
     function handleVisibilityChange() {
-      if (!document.hidden && timer === undefined) void poll()
+      if (!document.hidden && nextPoll === undefined) void poll()
     }
 
+    if (!singleLookup) scheduleLimit()
     void poll()
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      stopped = true
-      controller.abort()
-      window.clearTimeout(timer)
+      stop()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [jobId, retryKey])

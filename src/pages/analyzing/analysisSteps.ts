@@ -11,9 +11,6 @@ export interface AnalysisStep {
   detail?: string
 }
 
-/** 분석 시간 한도. 넘으면 서버가 자동으로 멈춰요. */
-export const MAX_ANALYSIS_SECONDS = 180
-
 /**
  * 서버가 알려 주는 단계는 '대기(QUEUED)'와 '분석 중(ANALYZING)' 뿐이라
  * 그 사이 세부 진행률은 보여 주지 않아요.
@@ -23,21 +20,22 @@ export const ANALYSIS_STEPS: AnalysisStep[] = [
   {
     label: '순서 기다리기',
     heading: '순서를 기다리고 있어요',
-    detail: '앞 문서가 끝나면 바로 읽기 시작해요',
+    detail: '서버에서 분석을 시작할 차례를 기다리고 있어요.',
   },
   {
-    label: '공고 읽기',
-    heading: '공고를 읽고 있어요',
-    detail: '글자와 표를 읽고 신청 조건 · 기간 · 서류를 정리해요',
+    label: '문서 분석',
+    heading: '문서를 분석하고 있어요',
   },
   { label: '검토할 준비', heading: '분석이 끝났어요' },
 ]
 
 /** 지금 진행 중인 단계 순서. 단계 수와 같으면 모두 끝난 상태 */
 export function getActiveStepIndex(job: AnalysisJobResponse | null) {
-  if (!job) return 1
+  if (!job) return -1
   if (job.status === 'SUCCEEDED') return ANALYSIS_STEPS.length
-  return job.processingStage === 'QUEUED' ? 1 : 2
+  if (job.processingStage === 'QUEUED') return 1
+  if (job.processingStage === 'ANALYZING') return 2
+  return -1
 }
 
 export function getStepStatus(index: number, activeIndex: number): StepStatus {
@@ -46,22 +44,10 @@ export function getStepStatus(index: number, activeIndex: number): StepStatus {
   return 'pending'
 }
 
-/** 진행 막대가 끝나기 전까지 멈춰 있는 최대값(%) — 100%는 실제로 끝났을 때만 */
-const ESTIMATE_CEILING = 90
-/** 진행 막대가 차오르는 속도. 작을수록 빨라요. (10초 ≈ 35%, 30초 ≈ 70%, 1분 ≈ 86%) */
-const ESTIMATE_TIME_CONSTANT_SECONDS = 25
-
-/**
- * 서버가 진행률을 주지 않아서 지난 시간으로 어림한 진행률(%).
- * 처음엔 빨리 차고 점점 느려지며 90%를 넘지 않아요. 끝나면 화면에서 100%로 채워요.
- */
-export function getEstimatedProgress(elapsedSeconds: number) {
-  return ESTIMATE_CEILING * (1 - Math.exp(-elapsedSeconds / ESTIMATE_TIME_CONSTANT_SECONDS))
-}
-
-/** 접수 후 지난 시간(초). 서버와 시계가 조금 달라도 음수가 되지 않게 해요. */
-export function getElapsedSeconds(createdAt: string, now: number) {
-  return Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 1000))
+export function getCompletedDurationSeconds(job: AnalysisJobResponse | null) {
+  if (job?.status !== 'SUCCEEDED' || !job.createdAt || !job.completedAt) return null
+  const elapsed = Date.parse(job.completedAt) - Date.parse(job.createdAt)
+  return Number.isFinite(elapsed) && elapsed >= 0 ? Math.floor(elapsed / 1000) : null
 }
 
 // ── 실패 화면 문구 ──────────────────────────────
@@ -82,6 +68,6 @@ export function getFailureDescription(failure: AnalysisFailure | null) {
 }
 
 export function getFailureBadge(job: AnalysisJobResponse) {
-  if (job.failure) return FAILURE_LABEL[job.failure.code] ?? '분석 실패'
-  return job.status === 'TIMED_OUT' ? '시간 초과' : '분석 실패'
+  if (job.status === 'TIMED_OUT') return '시간 초과'
+  return (job.failure && FAILURE_LABEL[job.failure.code]) || '분석 실패'
 }

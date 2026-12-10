@@ -2,10 +2,11 @@ import { Check } from 'lucide-react'
 import { ProgressBar } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatDuration } from '@/lib/format'
+import type { AnalysisJobResponse } from '@/types/analysisJob'
 import {
   ANALYSIS_STEPS,
-  MAX_ANALYSIS_SECONDS,
-  getEstimatedProgress,
+  getActiveStepIndex,
+  getCompletedDurationSeconds,
   getStepStatus,
   type AnalysisStep,
   type StepStatus,
@@ -59,39 +60,44 @@ function StepItem({ step, status }: { step: AnalysisStep; status: StepStatus }) 
   )
 }
 
-export interface AnalysisProgressCardProps {
-  /** 지금 진행 중인 단계 순서. 단계 수와 같으면 모두 끝난 상태 */
-  activeIndex: number
-  /** 첫 상태를 받기 전이면 null */
-  elapsedSeconds: number | null
-}
-
-export function AnalysisProgressCard({ activeIndex, elapsedSeconds }: AnalysisProgressCardProps) {
-  const heading = ANALYSIS_STEPS[activeIndex]?.heading ?? '분석이 끝났어요'
+export function AnalysisProgressCard({ job }: { job: AnalysisJobResponse | null }) {
+  const done = job?.status === 'SUCCEEDED'
+  const activeIndex = getActiveStepIndex(job)
+  const duration = getCompletedDurationSeconds(job)
+  const heading = done
+    ? '분석이 끝났어요'
+    : (ANALYSIS_STEPS[activeIndex]?.heading ??
+      (job ? '분석이 진행 중이에요' : '분석 상태를 확인하고 있어요'))
 
   return (
-    <section aria-busy={activeIndex < ANALYSIS_STEPS.length} className="rounded-xl bg-surface p-6">
+    <section aria-busy={!done} className="rounded-xl bg-surface p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="type-heading-17 text-ink">{heading}</h1>
-        {elapsedSeconds !== null && (
-          <p className="shrink-0 type-caption text-ink-2">
-            {formatDuration(Math.min(elapsedSeconds, MAX_ANALYSIS_SECONDS))} 경과 · 최대{' '}
-            {formatDuration(MAX_ANALYSIS_SECONDS)}
-          </p>
+        {duration !== null && (
+          <p className="shrink-0 type-caption text-ink-2">{formatDuration(duration)} 소요</p>
         )}
       </div>
-      <ProgressBar
-        value={
-          activeIndex >= ANALYSIS_STEPS.length ? 100 : getEstimatedProgress(elapsedSeconds ?? 0)
-        }
-        label="분석 경과 시간"
-        className="mt-4"
-      />
-      <ol className="mt-6 flex flex-col gap-7 px-2">
-        {ANALYSIS_STEPS.map((step, index) => (
-          <StepItem key={step.label} step={step} status={getStepStatus(index, activeIndex)} />
-        ))}
-      </ol>
+      {done ? (
+        <ProgressBar value={100} label="분석 완료" className="mt-4" />
+      ) : (
+        <div
+          role="progressbar"
+          aria-label={heading}
+          className="mt-4 h-2 overflow-hidden rounded-full bg-brand-soft"
+        >
+          <span
+            aria-hidden
+            className="mx-auto block h-full w-1/3 rounded-full bg-brand motion-safe:animate-pulse"
+          />
+        </div>
+      )}
+      {activeIndex >= 0 && (
+        <ol className="mt-6 flex flex-col gap-7 px-2">
+          {ANALYSIS_STEPS.map((step, index) => (
+            <StepItem key={step.label} step={step} status={getStepStatus(index, activeIndex)} />
+          ))}
+        </ol>
+      )}
     </section>
   )
 }
