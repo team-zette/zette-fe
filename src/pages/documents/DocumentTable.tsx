@@ -16,6 +16,7 @@ export interface DocumentTableProps {
   isLoadingMore: boolean
   loadMoreFailed: boolean
   onLoadMore: () => void
+  onDelete: (item: AnalysisJobListItem) => Promise<void>
 }
 
 function TableMessage({ children }: { children: ReactNode }) {
@@ -36,6 +37,7 @@ export function DocumentTable({
   isLoadingMore,
   loadMoreFailed,
   onLoadMore,
+  onDelete,
 }: DocumentTableProps) {
   const isRefreshing = status === 'loading' && items.length > 0
 
@@ -66,7 +68,7 @@ export function DocumentTable({
           className={cn('transition-opacity', isRefreshing && 'opacity-60')}
         >
           {items.map((item) => (
-            <DocumentRow key={item.jobId} item={item} />
+            <DocumentRow key={item.jobId} item={item} onDelete={onDelete} />
           ))}
         </ul>
         {hasMore && (

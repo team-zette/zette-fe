@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { refreshReviewCount } from '@/components/layout/useReviewCount'
 import { AIBubble, Button, FilterChip, Input } from '@/components/ui'
+import { deleteAnalysisJob } from '@/lib/analysisJobs'
 import { ApiError } from '@/lib/api'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
-import type { AnalysisJobListFilter } from '@/types/analysisJob'
+import type { AnalysisJobListFilter, AnalysisJobListItem } from '@/types/analysisJob'
 import { DocumentTable } from './DocumentTable'
 import { FILTERS, getDisplayTitle, getDocumentState } from './documentList'
 import { useDocumentList } from './useDocumentList'
@@ -24,6 +26,17 @@ export function DocumentsPage() {
   const [query, setQuery] = useState('')
   const keyword = useDebouncedValue(query.trim())
   const list = useDocumentList(filter, keyword)
+
+  /** 삭제 성공 · 이미 지워진 문서(404)는 목록에서 빼고 사이드바 배지도 다시 받아요. */
+  async function handleDelete(item: AnalysisJobListItem) {
+    try {
+      await deleteAnalysisJob(item.jobId)
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error
+    }
+    list.removeItem(item.jobId)
+    refreshReviewCount()
+  }
 
   const { counts } = list
   const isFiltered = filter !== 'ALL' || keyword !== ''
@@ -114,6 +127,7 @@ export function DocumentsPage() {
         isLoadingMore={list.isLoadingMore}
         loadMoreFailed={list.loadMoreFailed}
         onLoadMore={list.loadMore}
+        onDelete={handleDelete}
       />
 
       <div className="flex flex-wrap justify-between gap-2 type-caption text-ink-2">

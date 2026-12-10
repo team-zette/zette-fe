@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { confirmAnalysisItems, fetchAnalysisResult, updateAnalysisItem } from '@/lib/analysisJobs'
 import type {
   AnalysisItem,
   AnalysisResultResponse,
+  NormalizedValue,
   UpdateAnalysisItemRequest,
 } from '@/types/analysis'
 import {
@@ -36,8 +37,19 @@ function applyConfirm(item: ReviewItem): ReviewItem {
   }
 }
 
+export interface UseReviewResultOptions {
+  /** 확정 후 처리 전 반영 대기 변경이 있으면 불려요. (체크리스트 · 일정을 만든 뒤 다시 확정한 경우) */
+  onPendingChanges?: (count: number) => void
+}
+
 /** 검토 화면 데이터 — 결과 조회 + 항목 수정 · 제외 · 확정 */
-export function useReviewResult(jobId: number) {
+export function useReviewResult(jobId: number, { onPendingChanges }: UseReviewResultOptions = {}) {
+  // 콜백이 바뀌어도 confirm 을 새로 만들지 않도록 ref 에 담아요.
+  const onPendingChangesRef = useRef(onPendingChanges)
+  useEffect(() => {
+    onPendingChangesRef.current = onPendingChanges
+  })
+
   const [state, setState] = useState<ResultState>({
     status: 'loading',
     result: null,
@@ -103,8 +115,9 @@ export function useReviewResult(jobId: number) {
 
   const confirm = useCallback(
     async (item: ReviewItem) => {
-      await confirmAnalysisItems(jobId, [item.itemId])
+      const { pendingChangeCount } = await confirmAnalysisItems(jobId, [item.itemId])
       replaceItem(item.itemId, applyConfirm)
+      if (pendingChangeCount > 0) onPendingChangesRef.current?.(pendingChangeCount)
     },
     [jobId, replaceItem],
   )
@@ -119,11 +132,18 @@ export function useReviewResult(jobId: number) {
       await confirm(updated)
     })
 
-  /** 입력한 값으로 저장하고 확정 */
-  const saveAndConfirm = (item: ReviewItem, text: string) =>
+  /**
+   * 입력한 값으로 저장하고 확정
+   * 날짜 항목은 달력에서 고른 구조화 값(normalizedValue)을 같이 넘겨요. 글자 항목은 생략해요.
+   */
+  const saveAndConfirm = (
+    item: ReviewItem,
+    text: string,
+    normalizedValue?: NormalizedValue | null,
+  ) =>
     runItemAction(item, async () => {
       const body: UpdateAnalysisItemRequest = {}
-      const editedValue = toEditedValue(item, text)
+      const editedValue = toEditedValue(item, text, normalizedValue)
       if (!isSameValue(editedValue, item.editedValue)) body.editedValue = editedValue
       if (item.excluded) body.excluded = false
       const updated = Object.keys(body).length > 0 ? await patch(item, body) : item

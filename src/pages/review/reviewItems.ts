@@ -5,6 +5,7 @@ import type {
   AnalysisItem,
   AnalysisItemValue,
   AnalysisResultResponse,
+  NormalizedValue,
 } from '@/types/analysis'
 
 /** 화면에서 쓰는 항목 상태 — 배지와 1:1 */
@@ -57,9 +58,6 @@ export const REVIEW_SECTIONS: { title: string; fields: AnalysisFieldKey[] }[] = 
   { title: '신청 방법', fields: ['applicationMethods'] },
   { title: '해야 할 일', fields: ['requiredActions'] },
 ]
-
-/** 날짜 필드 — 확정값의 normalizedValue 로 일정이 만들어져요. */
-export const DATE_FIELDS: AnalysisFieldKey[] = ['periods', 'finalDeadlines']
 
 export function toReviewItems(result: AnalysisResultResponse): ReviewItem[] {
   return FIELD_ORDER.flatMap((field) =>
@@ -131,15 +129,26 @@ export function getHighlights(item: AnalysisItem) {
 }
 
 /**
- * 입력한 글자로 수정값을 만들어요.
+ * 입력한 값으로 수정값을 만들어요.
  * - AI 값과 같으면 null (수정 취소)
  * - 지금 수정값과 같으면 그대로
- * - 새 글자면 구조화 값은 비워요. 글자와 다른 날짜가 남아 있으면 일정이 틀리게 만들어지니까요.
+ * - 글자만 고친 경우(normalizedValue 를 안 넘김) 구조화 값은 비워요.
+ *   글자와 다른 날짜가 남아 있으면 일정이 틀리게 만들어지니까요.
+ * - 날짜 항목은 달력에서 고른 구조화 값을 같이 넘겨요.
  */
-export function toEditedValue(item: AnalysisItem, text: string): AnalysisItemValue | null {
-  if (text === item.sourceValue) return null
-  if (item.editedValue && text === item.editedValue.text) return item.editedValue
-  return { text, normalizedValue: null }
+export function toEditedValue(
+  item: AnalysisItem,
+  text: string,
+  normalizedValue?: NormalizedValue | null,
+): AnalysisItemValue | null {
+  if (normalizedValue === undefined) {
+    if (text === item.sourceValue) return null
+    if (item.editedValue && text === item.editedValue.text) return item.editedValue
+    return { text, normalizedValue: null }
+  }
+  if (text === item.sourceValue && isSameValue(normalizedValue, item.normalizedValue)) return null
+  const next = { text, normalizedValue }
+  return item.editedValue && isSameValue(next, item.editedValue) ? item.editedValue : next
 }
 
 /** 서버가 돌려준 JSON 끼리 비교 — 키 순서가 같으니 문자열로 비교해도 돼요. */

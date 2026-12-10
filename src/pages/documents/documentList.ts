@@ -29,10 +29,10 @@ export const FILTERS: {
   { value: 'FAILED', label: '분석 실패', countKey: 'failed' },
 ]
 
-// TODO: 백엔드 명세에 실패 코드 설명이 없어서 임시로 정한 문구예요. 디자인 · 백엔드와 확정 필요
+/** 실패 사유 짧은 이름 — 백엔드 failure.message 를 짧게 줄였어요. (디자인 확정 필요) */
 export const FAILURE_LABEL: Record<AnalysisFailureCode, string> = {
-  INVALID_DOCUMENT: '공고문이 아님',
-  DOCUMENT_UNREADABLE: '파일 열기 실패',
+  INVALID_DOCUMENT: '열 수 없는 파일',
+  DOCUMENT_UNREADABLE: '파일 읽기 실패',
   OCR_FAILED: '글자 인식 실패',
   ANALYSIS_FAILED: '분석 오류',
   ANALYSIS_TIMED_OUT: '시간 초과',
@@ -50,7 +50,7 @@ export const URGENT_DAYS = 9
 
 /** 표 머리줄과 행이 같이 쓰는 열 배치 */
 export const TABLE_GRID =
-  'grid grid-cols-[minmax(0,1fr)_11rem_7.5rem_11rem_1rem] items-center gap-4'
+  'grid grid-cols-[minmax(0,1fr)_11rem_7.5rem_11rem_2.25rem] items-center gap-4'
 
 function splitExtension(fileName: string) {
   const dot = fileName.lastIndexOf('.')
@@ -70,7 +70,7 @@ export function getFileType(fileName: string) {
 export function getBadgeText(item: AnalysisJobListItem) {
   switch (getDocumentState(item)) {
     case 'processing':
-      return '분석 중'
+      return item.processingStage === 'QUEUED' ? '대기 중' : '분석 중'
     case 'failed':
       return item.failureCode ? `분석 실패 · ${FAILURE_LABEL[item.failureCode]}` : '분석 실패'
     case 'unconfirmed':

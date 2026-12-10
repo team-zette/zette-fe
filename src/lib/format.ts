@@ -88,6 +88,34 @@ export function formatPeriod(
   return `${formatDate(start, now)} – ${formatDate(end, now)}`
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * 날짜 입력칸(<input type="date|time">)에 넣을 한국 시간 값
+ *   '2026-12-20'                → { date: '2026-12-20', time: '' }
+ *   '2026-12-20T18:00:00+09:00' → { date: '2026-12-20', time: '18:00' }
+ */
+export function toKstDateInput(iso: string): { date: string; time: string } {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return { date: iso, time: '' }
+  const d = kstParts(iso)
+  if (Number.isNaN(d.year)) return { date: '', time: '' }
+  return { date: `${d.year}-${pad2(d.month)}-${pad2(d.day)}`, time: `${d.hour}:${d.minute}` }
+}
+
+/** 2026.08.14 — 연도까지 0을 채워서 (관리자 화면 표) */
+export function formatFullDate(input: DateInput): string {
+  const d = kstParts(input)
+  return `${d.year}.${pad2(d.month)}.${pad2(d.day)}`
+}
+
+/** 2026.09.01 – 09.30 — 연도가 다르면 끝에도 연도를 붙여요. (관리자 통계 기간) */
+export function formatDateRange(start: DateInput, end: DateInput): string {
+  const s = kstParts(start)
+  const e = kstParts(end)
+  const to = `${pad2(e.month)}.${pad2(e.day)}`
+  return `${formatFullDate(start)} – ${s.year === e.year ? to : `${e.year}.${to}`}`
+}
+
 /** 한국 날짜 기준으로 며칠 남았는지 (오늘 = 0, 지났으면 음수) */
 export function daysUntil(deadline: DateInput, now: DateInput = new Date()): number {
   const a = kstParts(now)

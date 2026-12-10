@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Outlet } from 'react-router'
 import { useAuth } from '@/lib/auth/useAuth'
 import { Sidebar } from './Sidebar'
+import { useReviewCount } from './useReviewCount'
 
 /** 이메일 일부를 가려서 표시 */
 function maskEmail(email: string): string {
@@ -38,6 +39,7 @@ function AuthenticatedLayout() {
   const { user, logout } = useAuth()
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const logoutLock = useRef(false)
+  const reviewCount = useReviewCount()
 
   const me = user
     ? {
@@ -66,7 +68,7 @@ function AuthenticatedLayout() {
       <Sidebar
         variant="user"
         me={me}
-        counts={{ '/documents': '검토 1' }}
+        counts={reviewCount ? { '/documents': `검토 ${reviewCount}` } : undefined}
         onLogout={() => void handleLogout()}
       />
 
