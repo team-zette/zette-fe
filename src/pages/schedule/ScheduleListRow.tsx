@@ -1,6 +1,7 @@
 import { Check, Pencil, Trash2 } from 'lucide-react'
 import { Badge, Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { formatFullDate, formatTime } from '@/lib/format'
 import { parseKey, WEEKDAYS } from './scheduleLayout'
 import { scheduleSubtitle, type ScheduleEvent } from './scheduleMapper'
 
@@ -30,6 +31,9 @@ export function ScheduleListRow({
   const endLabel =
     end &&
     (end.getMonth() === start.getMonth() ? end.getDate() : `${end.getMonth() + 1}.${end.getDate()}`)
+  const registration = event.googleCalendar
+  const syncedAt = registration?.syncedAt
+  const hasSyncTime = syncedAt && Number.isFinite(Date.parse(syncedAt))
 
   return (
     <li className="flex items-start gap-3 border-b border-line py-3 last:border-b-0">
@@ -50,42 +54,18 @@ export function ScheduleListRow({
           <small className="type-caption wrap-anywhere text-ink-2">{scheduleSubtitle(event)}</small>
         </div>
 
-        {showSync && event.sync === 'synced' && (
+        {showSync && (
           <div className="flex max-w-full flex-wrap items-center gap-1.5">
-            <Badge tone="confirmed" className="min-h-6 bg-brand/15 text-brand">
-              <Check size={12} aria-hidden />
-              추가됨
+            <Badge tone={registration?.registered ? 'confirmed' : 'excluded'} className="min-h-6">
+              {registration?.registered && <Check size={12} aria-hidden />}
+              {registration?.registered ? '등록됨' : registration ? '미등록' : '등록 여부 미확인'}
             </Badge>
-            {googleCanExport && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded-full"
-                onClick={() => onAddToGoogle(event.id)}
-              >
-                <span className="type-caption">변경 반영</span>
-              </Button>
+            {registration?.status && (
+              <Badge tone={registration.status === 'FAILED' ? 'failed' : 'excluded'}>
+                마지막 반영 {registration.status === 'FAILED' ? '실패' : '성공'}
+              </Badge>
             )}
-          </div>
-        )}
-        {showSync && event.sync !== 'synced' && (
-          <div
-            className={cn(
-              'flex max-w-full flex-wrap items-start gap-1.5',
-              event.sync === 'unknown' && 'flex-col',
-            )}
-          >
-            <Badge
-              tone={event.sync === 'failed' ? 'failed' : 'excluded'}
-              className={cn('min-h-6 max-w-full', event.sync === 'unknown' && 'bg-surface-soft')}
-            >
-              {event.sync === 'failed'
-                ? '반영 실패'
-                : event.sync === 'outdated'
-                  ? '변경 반영 필요'
-                  : '등록 이력 미확인'}
-            </Badge>
-            {googleCanExport && (
+            {googleCanExport && registration && (
               <Button
                 variant="outline"
                 size="sm"
@@ -93,15 +73,19 @@ export function ScheduleListRow({
                 onClick={() => onAddToGoogle(event.id)}
               >
                 <span className="min-w-0 type-caption wrap-anywhere whitespace-normal">
-                  {event.sync === 'failed'
-                    ? '다시 시도'
-                    : event.sync === 'outdated'
-                      ? '변경 반영'
-                      : 'Google Calendar에 추가'}
+                  {registration.registered ? '변경 반영' : 'Google Calendar에 추가'}
                 </span>
               </Button>
             )}
           </div>
+        )}
+        {showSync && hasSyncTime && (
+          <small className="type-caption text-ink-2">
+            마지막 반영{' '}
+            <time dateTime={syncedAt}>
+              {formatFullDate(syncedAt)} {formatTime(syncedAt)}
+            </time>
+          </small>
         )}
       </div>
 

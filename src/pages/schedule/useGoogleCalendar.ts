@@ -8,36 +8,30 @@ import {
 } from '@/lib/scheduleApi'
 import type {
   GoogleCalendarConnection,
-  GoogleCalendarExportAction,
   ScheduleResponse,
 } from '@/types/schedule'
+import { getScheduleRegistration } from './scheduleMapper'
 
 const ENABLED = import.meta.env.VITE_GOOGLE_CALENDAR_ENABLED !== 'false'
 
-interface ExportRequest {
+interface ExportResult {
   id: number
-  action: GoogleCalendarExportAction
-}
-
-interface ExportResult extends ExportRequest {
   title: string
   error?: string
 }
 
-interface ExportRecord {
-  signature?: string
-  failedAction?: GoogleCalendarExportAction
-}
-
-const signature = (item: ScheduleResponse) =>
-  JSON.stringify([item.name, item.startDate, item.endDate, item.deadline])
-
-function readStored<T>(key: string, fallback: T): T {
+function readPendingIds(key: string): number[] {
   try {
-    const value = sessionStorage.getItem(key)
-    return value ? (JSON.parse(value) as T) : fallback
+    const pending: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]')
+    if (!Array.isArray(pending)) return []
+    // 이전 화면에서 OAuth를 시작한 경우 저장된 객체에서 ID만 사용해요.
+    return pending
+      .map((value: unknown) =>
+        typeof value === 'object' && value !== null && 'id' in value ? value.id : value,
+      )
+      .filter((value): value is number => typeof value === 'number' && Number.isSafeInteger(value))
   } catch {
-    return fallback
+    return []
   }
 }
 
@@ -55,16 +49,13 @@ export function useGoogleCalendar(
   items: ScheduleResponse[],
   schedulesReady: boolean,
   oauthResult: string | null,
+  reloadSchedules: () => void,
 ) {
   const enabled = ENABLED && userId !== undefined
   const pendingKey = `zette:google-calendar:pending:${userId}`
-  const recordsKey = `zette:google-calendar:exports:${userId}`
   const [connection, setConnection] = useState<GoogleCalendarConnection | null>(null)
   const [connectionError, setConnectionError] = useState('')
   const [connectionRevision, setConnectionRevision] = useState(0)
-  const [records, setRecords] = useState<Record<number, ExportRecord>>(() =>
-    readStored(recordsKey, {}),
-  )
   const [results, setResults] = useState<ExportResult[]>([])
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -107,18 +98,15 @@ export function useGoogleCalendar(
     return () => controller.abort()
   }, [enabled, connectionRevision])
 
-  useEffect(() => {
-    if (enabled) store(recordsKey, records)
-  }, [enabled, records, recordsKey])
-
   const exportSchedules = useCallback(
-    async (requests: ExportRequest[]) => {
+    async (ids: number[]) => {
       if (
         !enabled ||
+        !schedulesReady ||
         connection?.status !== 'CONNECTED' ||
         connection.reauthRequired ||
         running.current ||
-        !requests.length
+        !ids.length
       )
         return
       running.current = true
@@ -126,56 +114,39 @@ export function useGoogleCalendar(
       setResults([])
       setActionError('')
       const nextResults: ExportResult[] = []
+      let attempted = false
       try {
-        for (const request of requests) {
+        for (const id of new Set(ids)) {
           if (!mounted.current) break
-          const item = items.find(({ scheduleId }) => scheduleId === request.id)
-          const result = { ...request, title: item?.name ?? '삭제되었거나 찾을 수 없는 일정' }
-          if (!item) {
-            nextResults.push({ ...result, error: '이 일정을 추가할 수 없어요.' })
+          const item = items.find(({ scheduleId }) => scheduleId === id)
+          const registration = item && getScheduleRegistration(item)
+          const result = { id, title: item?.name ?? '삭제되었거나 찾을 수 없는 일정' }
+          if (!registration) {
+            nextResults.push({ ...result, error: '일정의 등록 여부를 확인하지 못했어요.' })
             continue
           }
+          const action = registration.registered ? 'UPDATE' : 'CREATE'
           try {
-            const exported = await exportGoogleCalendar(request.id, request.action)
+            attempted = true
+            const exported = await exportGoogleCalendar(id, action)
             if (
               exported.status !== 'SUCCEEDED' ||
-              exported.scheduleId !== request.id ||
+              exported.scheduleId !== id ||
               !exported.externalEventId
             ) {
               throw new Error('Unexpected export response')
             }
-            if (mounted.current) {
-              setRecords((previous) => ({
-                ...previous,
-                [request.id]: { signature: signature(item) },
-              }))
-            }
             nextResults.push(result)
           } catch (error) {
             const code = error instanceof ApiError ? error.code : undefined
-            const retryAction =
-              request.action === 'UPDATE' && error instanceof ApiError && error.status === 404
-                ? 'CREATE'
-                : request.action
             nextResults.push({
               ...result,
-              action: retryAction,
               error:
-                retryAction !== request.action
-                  ? '등록된 이벤트를 찾을 수 없어요. 다시 추가할 수 있어요.'
-                  : error instanceof ApiError
-                    ? error.message
-                    : 'Google Calendar에 일정을 반영하지 못했어요.',
+                error instanceof ApiError
+                  ? error.message
+                  : 'Google Calendar에 일정을 반영하지 못했어요.',
             })
             if (mounted.current) {
-              setRecords((previous) => ({
-                ...previous,
-                [request.id]: {
-                  signature:
-                    retryAction === request.action ? previous[request.id]?.signature : undefined,
-                  failedAction: retryAction,
-                },
-              }))
               if (code === 'REAUTH_REQUIRED') {
                 setConnection(
                   (previous) =>
@@ -191,12 +162,13 @@ export function useGoogleCalendar(
       } finally {
         running.current = false
         if (mounted.current) {
+          if (attempted) reloadSchedules()
           setResults(nextResults)
           setBusy(false)
         }
       }
     },
-    [connection, enabled, items],
+    [connection, enabled, items, reloadSchedules, schedulesReady],
   )
 
   useEffect(() => {
@@ -204,7 +176,7 @@ export function useGoogleCalendar(
     if (oauthResult === 'connected' && (!connection || !schedulesReady)) return
 
     callbackHandled.current = true
-    const pending = readStored<ExportRequest[]>(pendingKey, [])
+    const pending = readPendingIds(pendingKey)
     store(pendingKey, [])
     if (
       oauthResult === 'connected' &&
@@ -215,10 +187,10 @@ export function useGoogleCalendar(
     }
   }, [connection, enabled, exportSchedules, oauthResult, pendingKey, schedulesReady])
 
-  function connect(requests: ExportRequest[] = []) {
+  function connect(ids: number[] = []) {
     if (!enabled || running.current) return
     setActionError('')
-    if (!store(pendingKey, requests) && requests.length) {
+    if (!store(pendingKey, ids) && ids.length) {
       setActionError('선택한 일정을 저장하지 못했어요. 연결 후 다시 선택해 주세요.')
       return
     }
@@ -255,20 +227,6 @@ export function useGoogleCalendar(
     }
   }
 
-  function getSync(item: ScheduleResponse) {
-    const record = records[item.scheduleId]
-    if (record?.failedAction) return 'failed' as const
-    if (!record?.signature) return 'unknown' as const
-    return record.signature === signature(item) ? ('synced' as const) : ('outdated' as const)
-  }
-
-  function requestFor(id: number): ExportRequest {
-    return {
-      id,
-      action: records[id]?.failedAction ?? (records[id]?.signature ? 'UPDATE' : 'CREATE'),
-    }
-  }
-
   return {
     enabled,
     connection,
@@ -277,8 +235,6 @@ export function useGoogleCalendar(
     actionError,
     busy,
     results,
-    getSync,
-    requestFor,
     connect,
     disconnect,
     exportSchedules,

@@ -9,6 +9,14 @@ export interface ScheduleResponse {
   startDate: string | null
   endDate: string | null
   deadline: string | null
+  googleCalendar: GoogleCalendarScheduleStatus
+}
+
+/** BE에 저장된 외부 이벤트 매핑과 마지막 내보내기 결과 */
+export interface GoogleCalendarScheduleStatus {
+  registered: boolean
+  status: 'SUCCEEDED' | 'FAILED' | null
+  syncedAt: string | null
 }
 
 /** 일정으로 만들지 못한 항목. reason 예: NO_FIXED_DATE (확정값에 날짜가 없음) */

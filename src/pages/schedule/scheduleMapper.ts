@@ -1,6 +1,4 @@
-import type { ScheduleResponse, ScheduleType } from '@/types/schedule'
-
-export type ScheduleSync = 'synced' | 'unknown' | 'outdated' | 'failed'
+import type { GoogleCalendarScheduleStatus, ScheduleResponse, ScheduleType } from '@/types/schedule'
 
 export interface ScheduleEvent {
   id: number
@@ -14,7 +12,11 @@ export interface ScheduleEvent {
   periodEnd?: string
   note?: string
   emphasis: boolean
-  sync: ScheduleSync
+  googleCalendar: GoogleCalendarScheduleStatus | null
+}
+
+export function getScheduleRegistration(schedule: ScheduleResponse) {
+  return typeof schedule.googleCalendar?.registered === 'boolean' ? schedule.googleCalendar : null
 }
 
 /** "2026-10-16" 또는 "2026-10-16T18:00:00" → "2026-10-16" */
@@ -31,7 +33,7 @@ export function mapSchedule(r: ScheduleResponse): ScheduleEvent | null {
     title: r.name,
     type: r.type,
     emphasis: false,
-    sync: 'unknown' as ScheduleSync,
+    googleCalendar: getScheduleRegistration(r),
   }
 
   if (r.type === 'PERIOD') {

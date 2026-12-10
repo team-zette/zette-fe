@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -53,12 +53,16 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
   const [consentIds, setConsentIds] = useState<number[] | null>(null)
   const [showConnection, setShowConnection] = useState(false)
 
-  const google = useGoogleCalendar(userId, items, load.status === 'ready', oauthReturn.result)
+  const reloadSchedules = useCallback(() => {
+    setLoad(({ key }) => ({ key: key + 1, status: 'loading' }))
+  }, [])
+  const schedulesReady = load.status === 'ready'
+  const google = useGoogleCalendar(userId, items, schedulesReady, oauthReturn.result, reloadSchedules)
   const googleStatus = google.connection?.reauthRequired
     ? 'REAUTH_REQUIRED'
     : google.connection?.status
   const showGoogle = google.enabled && !!googleStatus && googleStatus !== 'UNAVAILABLE'
-  const canExport = showGoogle && !google.busy
+  const canExport = showGoogle && !google.busy && schedulesReady
 
   useEffect(() => {
     if (!params.has('googleCalendar')) return
@@ -70,34 +74,38 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
 
   const loadKey = load.key
   useEffect(() => {
-    let active = true
-    getSchedules()
+    const controller = new AbortController()
+    getSchedules(controller.signal)
       .then(({ items }) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         setItems(items)
         setLoad({ key: loadKey, status: 'ready' })
       })
       .catch((cause: unknown) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         setLoad({
           key: loadKey,
           status: 'error',
           message: errorMessage(cause, '일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'),
         })
       })
-    return () => {
-      active = false
-    }
+    return () => controller.abort()
   }, [loadKey])
 
   const events = items.flatMap((item): ScheduleEvent[] => {
     const event = mapSchedule(item)
-    return event ? [{ ...event, sync: google.getSync(item) }] : []
+    return event ? [event] : []
   })
   const monthEvents = eventsInMonth(cursor.y, cursor.m, events)
-  const consentEvents = monthEvents.filter((event) => event.sync !== 'synced')
-  const selectedEvents = consentIds
-    ? events.filter((event) => consentIds.includes(event.id) || consentEvents.includes(event))
+  const consentEvents = schedulesReady ? monthEvents.filter((event) => event.googleCalendar) : []
+  const unregisteredIds = consentEvents
+    .filter((event) => event.googleCalendar?.registered === false)
+    .map((event) => event.id)
+  const selectedEvents = consentIds && schedulesReady
+    ? events.filter(
+        (event) =>
+          event.googleCalendar && (consentIds.includes(event.id) || consentEvents.includes(event)),
+      )
     : []
   const status = load.status
 
@@ -110,10 +118,8 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
 
   async function handleSave(data: UpdateScheduleRequest) {
     if (!editing) return
-    const updated = await updateSchedule(editing.scheduleId, data)
-    setItems((previous) =>
-      previous.map((item) => (item.scheduleId === updated.scheduleId ? updated : item)),
-    )
+    await updateSchedule(editing.scheduleId, data)
+    reloadSchedules()
   }
 
   async function handleDelete() {
@@ -132,57 +138,62 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
   }
 
   return (
-    <div className="flex w-full min-w-0 flex-col overflow-auto lg:flex-row lg:items-stretch">
-      <section className="flex min-w-0 flex-1 flex-col gap-4 px-7 py-5.5">
-        <PageHeader
-          crumb="일정"
-          title={`${cursor.y}년 ${cursor.m + 1}월`}
-          right={
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" aria-label="이전 달" onClick={() => move(-1)}>
-                <ChevronLeft size={16} />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="오늘로 이동"
-                onClick={() => setCursor({ y: today.getFullYear(), m: today.getMonth() })}
-              >
-                오늘
-              </Button>
-              <Button variant="outline" size="sm" aria-label="다음 달" onClick={() => move(1)}>
-                <ChevronRight size={16} />
-              </Button>
-            </div>
-          }
-        />
+    <div className="flex min-h-0 w-full min-w-0 flex-col overflow-hidden lg:flex-row lg:items-stretch">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-3 py-5.5 sm:px-7 [@media(max-height:540px)]:gap-2 [@media(max-height:540px)]:py-2">
+        <div className="shrink-0">
+          <PageHeader
+            crumb="일정"
+            title={`${cursor.y}년 ${cursor.m + 1}월`}
+            right={
+              <div className="flex flex-wrap justify-end gap-1 sm:gap-2">
+                <Button variant="outline" size="sm" aria-label="이전 달" onClick={() => move(-1)}>
+                  <ChevronLeft size={16} />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="오늘로 이동"
+                  onClick={() => setCursor({ y: today.getFullYear(), m: today.getMonth() })}
+                >
+                  오늘
+                </Button>
+                <Button variant="outline" size="sm" aria-label="다음 달" onClick={() => move(1)}>
+                  <ChevronRight size={16} />
+                </Button>
+              </div>
+            }
+          />
+        </div>
         <ScheduleCalendar
+          key={`${cursor.y}-${cursor.m}`}
           year={cursor.y}
           month={cursor.m}
           events={events}
           todayKey={toKey(today)}
-          showSync={showGoogle}
+          showSync={google.enabled && schedulesReady}
         />
-        <ul className="flex flex-wrap gap-4 type-caption text-ink-2">
+        <ul className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 type-caption text-ink-2">
           <Legend swatch="bg-brand/15">기간</Legend>
-          <Legend swatch="bg-brand">{showGoogle ? '마감 · Google Calendar 추가됨' : '마감'}</Legend>
-          {showGoogle && (
+          <Legend swatch="bg-brand">
+            {google.enabled && schedulesReady ? 'Google Calendar 등록 마감' : '마감'}
+          </Legend>
+          {google.enabled && schedulesReady && (
             <>
-              <Legend swatch="border border-review bg-surface">등록 이력 미확인 또는 변경됨</Legend>
-              <Legend swatch="bg-error-soft">연동 실패</Legend>
+              <Legend swatch="border border-review bg-surface">미등록·등록 여부 미확인</Legend>
+              <Legend swatch="bg-error-soft">마지막 반영 실패</Legend>
             </>
           )}
         </ul>
       </section>
 
-      <aside className="flex shrink-0 flex-col gap-4 border-line bg-surface p-5 lg:w-95 lg:border-l">
+      <aside className="flex max-h-[35%] min-h-0 shrink-0 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain border-line bg-surface p-5 sm:max-h-[40%] lg:max-h-none lg:w-95 lg:border-l">
         {google.enabled && googleStatus && (
           <GoogleConnectionCard
             status={googleStatus}
             disabled={google.busy}
             onAction={() => {
               if (googleStatus === 'CONNECTED') setShowConnection(true)
-              else setConsentIds(consentEvents.map((event) => event.id))
+              else setConsentIds(unregisteredIds)
             }}
           />
         )}
@@ -212,13 +223,13 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
               : 'Google Calendar 연결이 완료되지 않았어요. 필요할 때 다시 연결해 주세요.'}
           </Card>
         )}
-        {showGoogle && googleStatus === 'CONNECTED' && consentEvents.length > 0 && (
+        {canExport && googleStatus === 'CONNECTED' && consentEvents.length > 0 && (
           <Button
             variant="outline"
             size="sm"
             className="self-start"
             disabled={google.busy}
-            onClick={() => setConsentIds(consentEvents.map((event) => event.id))}
+            onClick={() => setConsentIds(unregisteredIds)}
           >
             Google Calendar에 일정 선택해 반영
           </Button>
@@ -236,6 +247,12 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
         <h2 className="type-heading-20">
           이번 달 일정{status === 'ready' ? ` ${monthEvents.length}` : ''}
         </h2>
+        {google.enabled && schedulesReady && monthEvents.length > 0 && (
+          <p className="type-caption text-ink-2">
+            등록과 마지막 반영은 제때에 저장된 기록이에요. 현재 이벤트 상태는 Google Calendar에서
+            확인해 주세요.
+          </p>
+        )}
         {status === 'loading' && (
           <p role="status" className="py-6 type-body-14 text-ink-2">
             일정을 불러오는 중이에요.
@@ -249,7 +266,7 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setLoad(({ key }) => ({ key: key + 1, status: 'loading' }))}
+              onClick={reloadSchedules}
             >
               다시 시도
             </Button>
@@ -265,7 +282,7 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
                   key={event.id}
                   event={event}
                   googleCanExport={canExport}
-                  showSync={showGoogle}
+                  showSync={google.enabled}
                   onAddToGoogle={(id) => setConsentIds([id])}
                   onEdit={
                     google.busy
@@ -332,7 +349,7 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
           </div>
         </ScheduleDialog>
       )}
-      {canExport && consentIds && (
+      {showGoogle && !google.busy && consentIds && (
         <GoogleConsentDialog
           events={selectedEvents}
           initialIds={consentIds}
@@ -340,9 +357,8 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
           requiresAuthorization={googleStatus !== 'CONNECTED'}
           onConsent={(ids) => {
             setConsentIds(null)
-            const requests = ids.map(google.requestFor)
-            if (googleStatus === 'CONNECTED') void google.exportSchedules(requests)
-            else google.connect(requests)
+            if (googleStatus === 'CONNECTED') void google.exportSchedules(ids)
+            else google.connect(ids)
           }}
         />
       )}
