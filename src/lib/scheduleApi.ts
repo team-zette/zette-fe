@@ -20,8 +20,8 @@ export function createSchedules(jobId: number): Promise<CreateSchedulesResponse>
 // ───────── Swagger에 있는 일정 API ─────────
 
 /** 내 일정 전체 조회 (월 필터는 화면에서 처리) */
-export function getSchedules(): Promise<ScheduleListResponse> {
-  return api<ScheduleListResponse>('/api/schedules')
+export function getSchedules(signal?: AbortSignal): Promise<ScheduleListResponse> {
+  return api<ScheduleListResponse>('/api/schedules', { signal })
 }
 
 /** 일정 수정 */

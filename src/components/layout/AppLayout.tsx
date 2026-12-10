@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { Outlet } from 'react-router'
+import { Outlet, useMatch } from 'react-router'
 import { useAuth } from '@/lib/auth/useAuth'
+import { cn } from '@/lib/cn'
 import { Sidebar } from './Sidebar'
 import { useReviewCount } from './useReviewCount'
 
@@ -44,6 +45,7 @@ export function AppLayout({ variant = 'user' }: { variant?: 'user' | 'admin' }) 
 
 function AuthenticatedLayout() {
   const { user, logout } = useAuth()
+  const isSchedule = useMatch('/schedule') !== null
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const logoutLock = useRef(false)
   const reviewCount = useReviewCount()
@@ -71,7 +73,7 @@ function AuthenticatedLayout() {
   }
 
   return (
-    <div className="flex h-full min-h-[640px]">
+    <div className={cn('flex h-full', isSchedule ? 'min-h-0 overflow-hidden' : 'min-h-[640px]')}>
       <Sidebar
         variant="user"
         me={me}

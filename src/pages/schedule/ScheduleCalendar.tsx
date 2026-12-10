@@ -3,10 +3,10 @@ import { cn } from '@/lib/cn'
 import { buildWeeks, WEEKDAYS } from './scheduleLayout'
 import { isPeriod, type ScheduleEvent } from './scheduleMapper'
 
-/** 마감 칩 색: 기본 brand / 등록 이력 미확인 또는 변경됨 / 연동 실패 */
+/** 마감 칩 색: 등록 매핑 / 미등록·미확인 / 마지막 반영 실패 */
 function chipClass(e: ScheduleEvent, showSync: boolean) {
-  if (showSync && e.sync === 'failed') return 'bg-error-soft text-error'
-  if (showSync && (e.sync === 'unknown' || e.sync === 'outdated')) {
+  if (showSync && e.googleCalendar?.status === 'FAILED') return 'bg-error-soft text-error'
+  if (showSync && !e.googleCalendar?.registered) {
     return 'h-[26px] border border-review bg-surface text-ink'
   }
   return e.emphasis ? 'bg-ink text-white' : 'bg-brand text-white'
@@ -28,10 +28,14 @@ export function ScheduleCalendar({ year, month, events, todayKey, showSync }: Pr
     <div
       role="grid"
       aria-label={`${year}년 ${month + 1}월`}
-      className="overflow-hidden rounded-xl bg-surface"
+      tabIndex={0}
+      className="min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-xl bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
     >
       {/* weekdays: h35, border-bottom 1px line-strong */}
-      <div role="row" className="grid h-[35px] grid-cols-7 border-b border-line-strong">
+      <div
+        role="row"
+        className="sticky top-0 z-10 grid h-[35px] grid-cols-7 border-b border-line-strong bg-surface"
+      >
         {WEEKDAYS.map((w, i) => (
           <span
             key={w}
@@ -50,7 +54,7 @@ export function ScheduleCalendar({ year, month, events, todayKey, showSync }: Pr
         <div
           key={wi}
           role="row"
-          className="grid min-h-30 min-w-0 border-b border-line-strong last:border-b-0"
+          className="grid min-h-24 min-w-0 border-b border-line-strong last:border-b-0 sm:min-h-30"
         >
           <div role="presentation" className="col-start-1 row-start-1 grid min-w-0 grid-cols-7">
             {week.days.map((d, ci) => {
@@ -59,13 +63,13 @@ export function ScheduleCalendar({ year, month, events, todayKey, showSync }: Pr
                 <div
                   key={d.key}
                   role="gridcell"
-                  className="flex min-w-0 flex-col items-start border-r border-line-strong pt-2 pl-2 last:border-r-0"
+                  className="flex min-w-0 flex-col items-start border-r border-line-strong pt-2 pl-1 last:border-r-0 sm:pl-2"
                 >
                   <span
                     className={cn(
                       'type-body-13',
                       isToday
-                        ? 'inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1 text-white sm:px-2'
+                        ? 'inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ink text-white sm:h-6 sm:min-w-6 sm:px-2'
                         : ci === 0
                           ? d.inMonth
                             ? 'text-error'
@@ -95,9 +99,9 @@ export function ScheduleCalendar({ year, month, events, todayKey, showSync }: Pr
                   className={cn(
                     'pointer-events-auto flex min-w-0 items-center rounded-sm type-caption',
                     period
-                      ? 'mx-1 h-5 bg-brand/15 px-1.5 text-brand'
+                      ? 'mx-0.5 h-5 bg-brand/15 px-0.5 text-brand sm:mx-1 sm:px-1.5'
                       : cn(
-                          'mr-1.5 ml-2 h-6 justify-center px-1.5 py-[3px]',
+                          'mx-0.5 h-6 justify-center px-0.5 py-[3px] sm:mr-1.5 sm:ml-2 sm:px-1.5',
                           chipClass(e, showSync),
                         ),
                   )}
