@@ -20,6 +20,22 @@ export interface CreateAnalysisJobResponse {
   createdAt: string
 }
 
+export type AnalysisProcessingStage = 'QUEUED' | 'ANALYZING'
+
+export interface AnalysisJobFailure {
+  code: AnalysisFailureCode
+  message: string
+  reuploadGuide: 'USE_DIFFERENT_FILE' | 'RETRY_SAME_FILE' | null
+}
+
+/** GET /api/analysis-jobs/{jobId} */
+export interface AnalysisJobResponse extends CreateAnalysisJobResponse {
+  processingStage: AnalysisProcessingStage | null
+  title: string | null
+  completedAt: string | null
+  failure: AnalysisJobFailure | null
+}
+
 /** GET /api/analysis-jobs 의 filter 쿼리 */
 export type AnalysisJobListFilter = 'ALL' | 'PROCESSING' | 'FAILED' | 'UNCONFIRMED' | 'CONFIRMED'
 

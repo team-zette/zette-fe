@@ -1,92 +1,62 @@
-import { Check } from 'lucide-react'
-import { ProgressBar } from '@/components/ui'
+import { Check, LoaderCircle } from 'lucide-react'
+import { Card } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { formatDuration } from '@/lib/format'
-import {
-  ANALYSIS_STEPS,
-  MAX_ANALYSIS_SECONDS,
-  getStepStatus,
-  type AnalysisStep,
-  type StepStatus,
-} from './analysisSteps'
+import type { AnalysisProcessingStage } from '@/types/analysisJob'
+import { ANALYSIS_STAGE_LABELS } from './analysisSteps'
 
-/** Checkbox 와 같은 모양이지만 누를 수 없는 단계 표시 */
-function StepIcon({ status }: { status: StepStatus }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'grid size-6 shrink-0 place-items-center rounded-sm border-2',
-        status === 'done' && 'border-brand bg-brand text-surface',
-        status === 'active' && 'border-brand bg-surface',
-        status === 'pending' && 'border-line-strong bg-surface',
-      )}
-    >
-      {status === 'done' && <Check className="size-3.5" strokeWidth={3} />}
-      {status === 'active' && <span className="size-2 rounded-full bg-brand" />}
-    </span>
-  )
-}
-
-const STATUS_TEXT: Record<StepStatus, string> = {
-  done: '완료',
-  active: '진행 중',
-  pending: '대기',
-}
-
-function StepItem({ step, status }: { step: AnalysisStep; status: StepStatus }) {
-  return (
-    <li aria-current={status === 'active' ? 'step' : undefined} className="flex gap-3.5">
-      <StepIcon status={status} />
-      <div className="min-w-0">
-        <p
-          className={cn(
-            'type-body-15',
-            status === 'done' && 'text-ink',
-            status === 'active' && 'text-brand',
-            status === 'pending' && 'text-ink-disabled',
-          )}
-        >
-          {step.label}
-          <span className="sr-only"> ({STATUS_TEXT[status]})</span>
-        </p>
-        {status !== 'pending' && step.detail && (
-          <p className="type-caption text-ink-2">{step.detail}</p>
-        )}
-      </div>
-    </li>
-  )
-}
-
-export interface AnalysisProgressCardProps {
-  /** 지금 진행 중인 단계 순서. 단계 수와 같으면 모두 끝난 상태 */
-  activeIndex: number
-  /** 0–100 */
-  progress: number
-  elapsedSeconds: number
-}
-
-export function AnalysisProgressCard({
-  activeIndex,
-  progress,
-  elapsedSeconds,
-}: AnalysisProgressCardProps) {
-  const heading = ANALYSIS_STEPS[activeIndex]?.heading ?? '분석이 끝났어요'
+export function AnalysisProgressCard({ stage }: { stage?: AnalysisProcessingStage | null }) {
+  const heading =
+    stage === undefined
+      ? '분석 상태를 확인하고 있어요'
+      : stage === 'QUEUED'
+        ? '분석 차례를 기다리는 중이에요'
+        : '문서를 분석하고 있어요'
 
   return (
-    <section className="rounded-xl bg-surface p-6">
+    <Card role="status" className="p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="type-heading-17 text-ink">{heading}</h1>
-        <p className="shrink-0 type-caption text-ink-2">
-          {formatDuration(elapsedSeconds)} 경과 · 최대 {formatDuration(MAX_ANALYSIS_SECONDS)}
-        </p>
+        <LoaderCircle
+          size={18}
+          aria-hidden
+          className="shrink-0 text-brand motion-safe:animate-spin"
+        />
       </div>
-      <ProgressBar value={progress} label="분석 진행률" className="mt-4" />
-      <ol className="mt-6 flex flex-col gap-7 px-2">
-        {ANALYSIS_STEPS.map((step, index) => (
-          <StepItem key={step.label} step={step} status={getStepStatus(index, activeIndex)} />
-        ))}
-      </ol>
-    </section>
+      {stage && (
+        <ol className="mt-6 flex flex-col gap-7 px-2">
+          {(['QUEUED', 'ANALYZING'] as const).map((step) => {
+            const active = step === stage
+            const done = step === 'QUEUED' && stage === 'ANALYZING'
+            return (
+              <li key={step} aria-current={active ? 'step' : undefined} className="flex gap-3.5">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'grid size-6 shrink-0 place-items-center rounded-sm border-2',
+                    done
+                      ? 'border-brand bg-brand text-surface'
+                      : active
+                        ? 'border-brand'
+                        : 'border-line-strong',
+                  )}
+                >
+                  {done && <Check size={14} strokeWidth={3} />}
+                  {active && <span className="size-2 rounded-full bg-brand" />}
+                </span>
+                <p
+                  className={cn(
+                    'type-body-15',
+                    active ? 'text-brand' : done ? 'text-ink' : 'text-ink-2',
+                  )}
+                >
+                  {ANALYSIS_STAGE_LABELS[step]}
+                  <span className="sr-only"> ({active ? '진행 중' : done ? '완료' : '대기'})</span>
+                </p>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </Card>
   )
 }

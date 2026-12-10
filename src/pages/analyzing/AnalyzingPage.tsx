@@ -1,66 +1,131 @@
 import { useEffect, useState } from 'react'
-import { Lock } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router'
-import { AIBubble } from '@/components/ui'
+import { useNavigate, useParams } from 'react-router'
+import { AIBubble, Button, Card } from '@/components/ui'
+import { ApiError } from '@/lib/api'
+import { fetchAnalysisJob } from '@/lib/analysisJobs'
+import type { AnalysisJobResponse } from '@/types/analysisJob'
 import { AnalysisFailedCard } from './AnalysisFailedCard'
 import { AnalysisProgressCard } from './AnalysisProgressCard'
-import { ANALYSIS_STEPS, MAX_ANALYSIS_SECONDS } from './analysisSteps'
 
-// TODO: 분석 상태 API 연결 후 실제 파일 정보·진행 상태로 교체
-//       그때 ?mock=failed (실패 화면 미리 보기)도 함께 지워요.
-const MOCK_FILE = { name: '2026_청년월세지원_모집공고.pdf', pageCount: 4 }
-const MOCK_SECONDS_PER_STEP = 12
-const MOCK_TOTAL_SECONDS = MOCK_SECONDS_PER_STEP * ANALYSIS_STEPS.length
+const POLL_INTERVAL_MS = 2000
 
-/** 기능 2.2 · Figma 「분석 진행 화면 v1」 「분석 실패 화면 v1」 */
+type JobView =
+  | { kind: 'loading' }
+  | { kind: 'job'; job: AnalysisJobResponse }
+  | { kind: 'error'; message: string; canRetry: boolean }
+
 export function AnalyzingPage() {
+  const { documentId } = useParams()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [elapsedSeconds, setElapsedSeconds] = useState(0)
-
-  const isFailed = searchParams.get('mock') === 'failed' || elapsedSeconds >= MAX_ANALYSIS_SECONDS
-  const isDone = elapsedSeconds >= MOCK_TOTAL_SECONDS
-  const activeIndex = Math.min(
-    ANALYSIS_STEPS.length,
-    Math.floor(elapsedSeconds / MOCK_SECONDS_PER_STEP),
-  )
-  const progress = Math.min(100, (elapsedSeconds / MOCK_TOTAL_SECONDS) * 100)
-
-  // TODO: 끝나면 검토 화면(/documents/:documentId/review)으로 이동
-  useEffect(() => {
-    if (isDone || isFailed) return
-    const timer = setInterval(() => setElapsedSeconds((current) => current + 1), 1000)
-    return () => clearInterval(timer)
-  }, [isDone, isFailed])
+  const jobId = Number(documentId)
 
   return (
-    <div className="flex flex-1 items-center justify-center overflow-y-auto p-8">
-      <div className="flex w-[620px] flex-col gap-[18px]">
-        {isFailed ? (
-          <>
-            <AIBubble>다시 올리면 처음부터 다시 읽어 드릴게요.</AIBubble>
-            <AnalysisFailedCard onRetry={() => navigate('/upload')} />
-          </>
+    <div className="flex flex-1 items-start justify-center overflow-y-auto p-8 sm:items-center">
+      <div className="flex w-full max-w-[620px] flex-col gap-[18px]">
+        {documentId && /^\d+$/.test(documentId) && Number.isSafeInteger(jobId) && jobId > 0 ? (
+          <AnalysisJobView key={jobId} jobId={jobId} />
         ) : (
-          <>
-            <AIBubble>
-              <strong>{MOCK_FILE.name}</strong>({MOCK_FILE.pageCount}쪽)를 읽고 있어요. 보통 1분
-              안에 끝나요.
-            </AIBubble>
-            <AnalysisProgressCard
-              activeIndex={activeIndex}
-              progress={progress}
-              elapsedSeconds={elapsedSeconds}
-            />
-          </>
+          <Card role="alert">
+            <h1 className="type-heading-17">분석 작업을 찾을 수 없어요</h1>
+            <Button size="sm" className="mt-3" onClick={() => navigate('/upload')}>
+              문서 올리기
+            </Button>
+          </Card>
         )}
-        <p className="mt-2 flex items-center justify-center gap-1.5 type-caption text-ink-2">
-          <Lock aria-hidden className="size-3.5 shrink-0" />
-          {isFailed
-            ? '올린 파일은 분석이 멈춘 즉시 삭제했어요.'
-            : '분석이 끝나면 원본과 변환 파일을 바로 삭제해요. 3분이 지나면 자동으로 멈춰요.'}
-        </p>
       </div>
     </div>
+  )
+}
+
+function AnalysisJobView({ jobId }: { jobId: number }) {
+  const navigate = useNavigate()
+  const [view, setView] = useState<JobView>({ kind: 'loading' })
+  const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    async function checkStatus() {
+      try {
+        const job = await fetchAnalysisJob(jobId, controller.signal)
+        if (controller.signal.aborted) return
+
+        if (job.status === 'SUCCEEDED') {
+          navigate(`/documents/${jobId}/review`, { replace: true })
+          return
+        }
+
+        setView({ kind: 'job', job })
+        if (job.status === 'PROCESSING') {
+          timer = setTimeout(checkStatus, POLL_INTERVAL_MS)
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return
+        const notFound = error instanceof ApiError && error.status === 404
+        setView({
+          kind: 'error',
+          message: notFound
+            ? '분석 작업을 찾을 수 없어요.'
+            : '분석 상태를 확인하지 못했어요. 다시 시도해 주세요.',
+          canRetry: !notFound,
+        })
+      }
+    }
+
+    void checkStatus()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [jobId, navigate, retryCount])
+
+  if (view.kind === 'error') {
+    return (
+      <Card role="alert">
+        <h1 className="type-heading-17">{view.message}</h1>
+        <Button
+          size="sm"
+          className="mt-3"
+          onClick={() => {
+            if (!view.canRetry) {
+              navigate('/upload')
+              return
+            }
+            setView({ kind: 'loading' })
+            setRetryCount((count) => count + 1)
+          }}
+        >
+          {view.canRetry ? '다시 시도' : '문서 올리기'}
+        </Button>
+      </Card>
+    )
+  }
+
+  if (view.kind === 'loading') return <AnalysisProgressCard />
+
+  const { job } = view
+  const failed = job.status === 'FAILED' || job.status === 'TIMED_OUT'
+
+  return (
+    <>
+      <AIBubble>
+        <strong className="wrap-anywhere">{job.fileName}</strong>
+        {failed
+          ? ' 분석을 끝내지 못했어요.'
+          : job.processingStage === 'QUEUED'
+            ? ' 분석 차례를 기다리고 있어요.'
+            : ' 문서를 읽고 있어요.'}
+      </AIBubble>
+      {failed ? (
+        <AnalysisFailedCard
+          timedOut={job.status === 'TIMED_OUT'}
+          failure={job.failure}
+          onRetry={() => navigate('/upload')}
+        />
+      ) : (
+        <AnalysisProgressCard stage={job.processingStage} />
+      )}
+    </>
   )
 }
