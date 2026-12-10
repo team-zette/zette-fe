@@ -9,7 +9,8 @@ import { DocumentsPage } from '@/pages/documents/DocumentsPage'
 import { LoginPage } from '@/pages/login/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ReviewPage } from '@/pages/review/ReviewPage'
-import { SchedulePage } from '@/pages/SchedulePage'
+import SchedulePage from '@/pages/schedule/SchedulePage'
+import { GoogleCalendarReturn } from '@/pages/schedule/GoogleCalendarReturn'
 import { UploadPage } from '@/pages/upload/UploadPage'
 import { MembersPage } from '@/pages/admin/members/MembersPage'
 import { StatsPage } from '@/pages/admin/stats/StatsPage'
@@ -46,6 +47,7 @@ export function App() {
               <Route path="checklists" element={<ChecklistPage />} />
               <Route path="checklists/:checklistId" element={<ChecklistPage />} />
               <Route path="schedule" element={<SchedulePage />} />
+              <Route path="settings/integrations" element={<GoogleCalendarReturn />} />
             </Route>
           </Route>
 
