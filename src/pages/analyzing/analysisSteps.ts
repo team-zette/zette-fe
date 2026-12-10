@@ -1,47 +1,16 @@
 import { FAILURE_LABEL } from '@/pages/documents/documentList'
 import type { AnalysisFailure, AnalysisFailureCode, AnalysisJobResponse } from '@/types/analysisJob'
 
-export type StepStatus = 'done' | 'active' | 'pending'
-
-export interface AnalysisStep {
-  label: string
-  /** 진행 중일 때 위쪽 제목 */
-  heading: string
-  /** 진행 중·완료일 때 이름 아래 작은 설명 */
-  detail?: string
-}
-
 /**
- * 서버가 알려 주는 단계는 '대기(QUEUED)'와 '분석 중(ANALYZING)' 뿐이라
- * 그 사이 세부 진행률은 보여 주지 않아요.
+ * 진행 카드의 현재 상태 문구.
+ * 서버는 진행률(%) 없이 '대기(QUEUED)'와 '분석 중(ANALYZING)'만 알려 줘서 글로만 보여 줘요.
  */
-export const ANALYSIS_STEPS: AnalysisStep[] = [
-  { label: '파일 올리기', heading: '파일을 받았어요' },
-  {
-    label: '순서 기다리기',
-    heading: '순서를 기다리고 있어요',
-    detail: '서버에서 분석을 시작할 차례를 기다리고 있어요.',
-  },
-  {
-    label: '문서 분석',
-    heading: '문서를 분석하고 있어요',
-  },
-  { label: '검토할 준비', heading: '분석이 끝났어요' },
-]
-
-/** 지금 진행 중인 단계 순서. 단계 수와 같으면 모두 끝난 상태 */
-export function getActiveStepIndex(job: AnalysisJobResponse | null) {
-  if (!job) return -1
-  if (job.status === 'SUCCEEDED') return ANALYSIS_STEPS.length
-  if (job.processingStage === 'QUEUED') return 1
-  if (job.processingStage === 'ANALYZING') return 2
-  return -1
-}
-
-export function getStepStatus(index: number, activeIndex: number): StepStatus {
-  if (index < activeIndex) return 'done'
-  if (index === activeIndex) return 'active'
-  return 'pending'
+export function getProgressMessage(job: AnalysisJobResponse | null) {
+  if (!job) return '분석 상태를 확인하고 있어요.'
+  if (job.status === 'SUCCEEDED') return '분석이 끝났어요. 검토 화면으로 넘어갈게요.'
+  if (job.processingStage === 'QUEUED') return '분석 차례를 기다리고 있어요.'
+  if (job.processingStage === 'ANALYZING') return 'AI가 공고문에서 필요한 정보를 추출하고 있어요.'
+  return '공고문을 분석하고 있어요.'
 }
 
 export function getCompletedDurationSeconds(job: AnalysisJobResponse | null) {
