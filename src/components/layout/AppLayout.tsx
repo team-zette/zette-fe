@@ -21,10 +21,17 @@ function maskEmail(email: string): string {
  * 본문 영역 안의 배치는 각 페이지에서 정해요.
  */
 export function AppLayout({ variant = 'user' }: { variant?: 'user' | 'admin' }) {
+  const { user } = useAuth()
   if (variant === 'admin') {
     return (
       <div className="flex h-full min-h-[640px]">
-        <Sidebar variant="admin" me={{ name: '운영 관리자', email: 'admin' }} />
+        <Sidebar
+          variant="admin"
+          me={{
+            name: user?.name ?? '운영 관리자',
+            email: user?.email ? maskEmail(user.email) : '이메일 정보 없음',
+          }}
+        />
         <main className="flex min-w-0 flex-1">
           <Outlet />
         </main>
