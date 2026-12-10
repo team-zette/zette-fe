@@ -8,6 +8,7 @@ import type {
 import type {
   AnalysisJobListFilter,
   AnalysisJobListResponse,
+  AnalysisJobResponse,
   CreateAnalysisJobResponse,
 } from '@/types/analysisJob'
 
@@ -34,6 +35,11 @@ export function uploadAnalysisJob(file: File, options?: UploadOptions) {
   const body = new FormData()
   body.append('file', file)
   return apiUpload<CreateAnalysisJobResponse>('/api/analysis-jobs', body, options)
+}
+
+/** 분석 상태 — GET /api/analysis-jobs/{jobId} (실패한 작업도 200, failure 에 원인) */
+export function fetchAnalysisJob(jobId: number, signal?: AbortSignal) {
+  return api<AnalysisJobResponse>(`/api/analysis-jobs/${jobId}`, { signal })
 }
 
 /** 분석 결과와 근거 — GET /api/analysis-jobs/{jobId}/result */

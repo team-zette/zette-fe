@@ -5,6 +5,7 @@ import { formatDuration } from '@/lib/format'
 import {
   ANALYSIS_STEPS,
   MAX_ANALYSIS_SECONDS,
+  getEstimatedProgress,
   getStepStatus,
   type AnalysisStep,
   type StepStatus,
@@ -61,27 +62,31 @@ function StepItem({ step, status }: { step: AnalysisStep; status: StepStatus }) 
 export interface AnalysisProgressCardProps {
   /** 지금 진행 중인 단계 순서. 단계 수와 같으면 모두 끝난 상태 */
   activeIndex: number
-  /** 0–100 */
-  progress: number
-  elapsedSeconds: number
+  /** 첫 상태를 받기 전이면 null */
+  elapsedSeconds: number | null
 }
 
-export function AnalysisProgressCard({
-  activeIndex,
-  progress,
-  elapsedSeconds,
-}: AnalysisProgressCardProps) {
+export function AnalysisProgressCard({ activeIndex, elapsedSeconds }: AnalysisProgressCardProps) {
   const heading = ANALYSIS_STEPS[activeIndex]?.heading ?? '분석이 끝났어요'
 
   return (
-    <section className="rounded-xl bg-surface p-6">
+    <section aria-busy={activeIndex < ANALYSIS_STEPS.length} className="rounded-xl bg-surface p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="type-heading-17 text-ink">{heading}</h1>
-        <p className="shrink-0 type-caption text-ink-2">
-          {formatDuration(elapsedSeconds)} 경과 · 최대 {formatDuration(MAX_ANALYSIS_SECONDS)}
-        </p>
+        {elapsedSeconds !== null && (
+          <p className="shrink-0 type-caption text-ink-2">
+            {formatDuration(Math.min(elapsedSeconds, MAX_ANALYSIS_SECONDS))} 경과 · 최대{' '}
+            {formatDuration(MAX_ANALYSIS_SECONDS)}
+          </p>
+        )}
       </div>
-      <ProgressBar value={progress} label="분석 진행률" className="mt-4" />
+      <ProgressBar
+        value={
+          activeIndex >= ANALYSIS_STEPS.length ? 100 : getEstimatedProgress(elapsedSeconds ?? 0)
+        }
+        label="분석 경과 시간"
+        className="mt-4"
+      />
       <ol className="mt-6 flex flex-col gap-7 px-2">
         {ANALYSIS_STEPS.map((step, index) => (
           <StepItem key={step.label} step={step} status={getStepStatus(index, activeIndex)} />
