@@ -9,16 +9,24 @@ import type {
 } from '@/types/analysis'
 
 /** 화면에서 쓰는 항목 상태 — 배지와 1:1 */
-export type ReviewStatus = 'needs_review' | 'reconfirm' | 'confirmed' | 'excluded'
+export type ReviewStatus =
+  'awaiting_confirmation' | 'needs_review' | 'reconfirm' | 'confirmed' | 'excluded'
 
 export type ReviewFilter = ReviewStatus | 'all'
 
 /** 목록에서 쓰기 편하게 어느 필드의 항목인지 붙여 둬요. */
 export type ReviewItem = AnalysisItem & { field: AnalysisFieldKey }
 
-export const STATUS_ORDER: ReviewStatus[] = ['needs_review', 'reconfirm', 'confirmed', 'excluded']
+export const STATUS_ORDER: ReviewStatus[] = [
+  'awaiting_confirmation',
+  'needs_review',
+  'reconfirm',
+  'confirmed',
+  'excluded',
+]
 
 export const STATUS_LABEL: Record<ReviewStatus, string> = {
+  awaiting_confirmation: '확인 대기',
   needs_review: '검토 필요',
   reconfirm: '재확정 필요',
   confirmed: '확정',
@@ -26,6 +34,7 @@ export const STATUS_LABEL: Record<ReviewStatus, string> = {
 }
 
 export const STATUS_TONE: Record<ReviewStatus, BadgeTone> = {
+  awaiting_confirmation: 'excluded',
   needs_review: 'review',
   reconfirm: 'reconfirm',
   confirmed: 'confirmed',
@@ -67,15 +76,14 @@ export function toReviewItems(result: AnalysisResultResponse): ReviewItem[] {
 
 /**
  * 배지 상태.
- * - 제외한 항목은 확정 여부와 상관없이 '제외'
- * - 확정 후 값을 바꾸면 '재확정 필요'
- * - 확정 전(DRAFT)은 모두 '검토 필요' — 처음부터 확정된 항목은 없어요.
+ * - 재확정이 필요한 변경은 현재 제외 여부와 관계없이 먼저 표시해요.
+ * - 초안은 AI 검토 플래그에 따라 '검토 필요' 또는 '확인 대기'예요.
  */
 export function getReviewStatus(item: AnalysisItem): ReviewStatus {
   if (item.confirmationStatus === 'NEEDS_RECONFIRM') return 'reconfirm'
   if (item.excluded) return 'excluded'
   if (item.confirmationStatus === 'CONFIRMED') return 'confirmed'
-  return 'needs_review'
+  return item.reviewRequired ? 'needs_review' : 'awaiting_confirmation'
 }
 
 /** 화면에 보여 줄 값: 사용자가 고친 값이 있으면 그 값, 없으면 AI가 읽은 값 */
@@ -83,9 +91,47 @@ export function getDisplayValue(item: AnalysisItem) {
   return item.editedValue?.text ?? item.sourceValue ?? ''
 }
 
-/** 값이 없을 때 대신 보여 줄 문구 */
+const ITEM_STATUS_DESCRIPTION: Partial<Record<AnalysisItem['itemStatus'], string>> = {
+  NOT_FOUND: '문서에서 해당 정보를 찾지 못했습니다.',
+  INSUFFICIENT_EVIDENCE: '해당 정보를 확정할 수 있는 충분한 근거가 없습니다.',
+  NOT_APPLICABLE: '해당 없음',
+}
+
+export function getItemStatusDescription(item: AnalysisItem) {
+  return ITEM_STATUS_DESCRIPTION[item.itemStatus]
+}
+
 export function getEmptyValueText(item: AnalysisItem) {
-  return item.itemStatus === 'NOT_APPLICABLE' ? '해당 없음' : '문서에서 찾지 못했어요'
+  return getItemStatusDescription(item) ?? '표시할 값이 없어요.'
+}
+
+// AI 0.1.2의 review_reason 열거값과 확장 계약의 incomplete_coverage.
+const REVIEW_REASON_TEXT = {
+  ambiguous_source: '원문의 표현이 여러 뜻으로 해석될 수 있어요.',
+  conflicting_source: '원문의 여러 근거가 서로 다른 내용을 안내해요.',
+  missing_context: '내용을 판단하는 데 필요한 앞뒤 설명이 부족해요.',
+  date_incomplete: '날짜나 시각 정보의 일부가 빠져 있어요.',
+  normalization_uncertain: '원문을 정리된 값으로 바꾸는 과정에 확인이 필요해요.',
+  evidence_insufficient: '정보를 확정하기에 원문 근거가 충분하지 않아요.',
+  cross_document_dependency: '정확한 내용을 확인하려면 관련 문서도 살펴봐야 해요.',
+  exception_complex: '예외나 조건이 복잡해 어떤 경우에 적용되는지 확인해야 해요.',
+  incomplete_coverage: '문서 일부를 확인하지 못해 분석 내용에 빠진 부분이 있을 수 있어요.',
+  other: '원문과 분석 결과를 함께 확인해 주세요.',
+} as const
+
+const REVIEW_REASON_FALLBACK = '원문과 분석 결과를 함께 확인해 주세요.'
+
+export function getReviewExplanation(item: AnalysisItem): string[] {
+  if (!item.reviewRequired) return []
+  const note = item.reviewNote
+  if (note?.trim()) return [note]
+
+  const reasons = (item.reviewReasons ?? []).map((reason) =>
+    Object.hasOwn(REVIEW_REASON_TEXT, reason)
+      ? REVIEW_REASON_TEXT[reason as keyof typeof REVIEW_REASON_TEXT]
+      : REVIEW_REASON_FALLBACK,
+  )
+  return reasons.length ? [...new Set(reasons)] : [REVIEW_REASON_FALLBACK]
 }
 
 /** 값 없이 확정하면 409 ITEM_HAS_NO_VALUE 가 나요. 먼저 값을 입력받아야 해요. */
@@ -93,7 +139,9 @@ export function needsValueBeforeConfirm(item: AnalysisItem) {
   return (
     !item.excluded &&
     item.editedValue === null &&
-    (item.itemStatus === 'NOT_FOUND' || item.itemStatus === 'NOT_APPLICABLE')
+    (item.itemStatus === 'NOT_FOUND' ||
+      item.itemStatus === 'NOT_APPLICABLE' ||
+      (item.itemStatus === 'INSUFFICIENT_EVIDENCE' && !item.sourceValue?.trim()))
   )
 }
 
@@ -105,7 +153,11 @@ export function getLocationParts(item: AnalysisItem): string[] {
   if (location.page != null) parts.push(`p.${location.page}`)
   if (location.section) parts.push(location.section)
   if (location.tableIndex != null) parts.push(`표 ${location.tableIndex + 1}`)
-  else if (location.paragraphIndex != null) parts.push(`${location.paragraphIndex + 1}번째 문단`)
+  if (location.paragraphIndex != null) parts.push(`${location.paragraphIndex + 1}번째 문단`)
+  if (location.cell) parts.push(`셀 ${location.cell}`)
+  if (location.locatorText) parts.push(location.locatorText)
+  if (location.locatorType === 'document_scope' && parts.length === 0) parts.push('문서 전체')
+  if (location.locatorType === 'image_region' && location.imageRegion) parts.push('이미지 영역')
   if (location.locationNote) parts.push(location.locationNote)
   return parts
 }
@@ -113,11 +165,11 @@ export function getLocationParts(item: AnalysisItem): string[] {
 /** 목록 행 아래 한 줄: 원문 p.1 · 신청 안내 */
 export function getLocationText(item: AnalysisItem) {
   const location = item.sourceLocation
-  if (!item.evidenceQuote || !location) return '원문 근거 없음'
-  const parts = [location.page != null && `원문 p.${location.page}`, location.section].filter(
-    Boolean,
-  )
-  return parts.length > 0 ? parts.join(' · ') : '원문 위치 정보 없음'
+  const parts = getLocationParts(item)
+  if (location?.page != null || location?.section) {
+    return parts.slice(0, location.page != null && location.section ? 2 : 1).join(' · ')
+  }
+  return parts[0] ?? '원문 위치 정보 없음'
 }
 
 /** 근거 문장에서 칠할 부분 — AI가 읽은 값과 위치 문장 */
@@ -151,13 +203,21 @@ export function toEditedValue(
   return item.editedValue && isSameValue(next, item.editedValue) ? item.editedValue : next
 }
 
-/** 서버가 돌려준 JSON 끼리 비교 — 키 순서가 같으니 문자열로 비교해도 돼요. */
+/** 구조화 JSON은 서버와 브라우저의 키 순서가 달라도 같은 값이에요. */
 export function isSameValue(a: unknown, b: unknown) {
-  return JSON.stringify(a) === JSON.stringify(b)
+  const serialize = (value: unknown) =>
+    JSON.stringify(value, (_key, entry: unknown) => {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return entry
+      return Object.fromEntries(
+        Object.entries(entry).sort(([left], [right]) => left.localeCompare(right)),
+      )
+    })
+  return serialize(a) === serialize(b)
 }
 
 export function countByStatus(items: AnalysisItem[]): Record<ReviewStatus, number> {
   const counts: Record<ReviewStatus, number> = {
+    awaiting_confirmation: 0,
     needs_review: 0,
     reconfirm: 0,
     confirmed: 0,
@@ -170,14 +230,14 @@ export function countByStatus(items: AnalysisItem[]): Record<ReviewStatus, numbe
 /** 처음 열 때 고를 항목: 검토가 필요한 항목 먼저 */
 export function getInitialSelectedId(items: ReviewItem[]) {
   return (
-    items.find((item) => getReviewStatus(item) === 'needs_review' && item.reviewRequired) ??
     items.find((item) => getReviewStatus(item) === 'needs_review') ??
+    items.find((item) => getReviewStatus(item) === 'awaiting_confirmation') ??
     items[0]
   )?.itemId
 }
 
 /** 항목 수정 · 확정 실패 문구 */
-export function getItemErrorMessage(error: unknown) {
+export function getItemErrorMessage(error: unknown, phase?: 'confirm') {
   if (error instanceof ApiError) {
     if (error.status === 401) return '로그인이 풀렸어요. 다시 로그인해 주세요.'
     if (error.code === 'ITEM_HAS_NO_VALUE')
@@ -185,5 +245,7 @@ export function getItemErrorMessage(error: unknown) {
     if (error.code === 'RESULT_NOT_READY') return '아직 분석이 끝나지 않은 문서예요.'
     if (error.status === 404) return '항목을 찾을 수 없어요. 새로고침해 주세요.'
   }
-  return '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
+  return phase === 'confirm'
+    ? '확정하지 못했어요. 다시 확정해 주세요.'
+    : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
 }

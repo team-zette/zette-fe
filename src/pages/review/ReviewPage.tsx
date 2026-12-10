@@ -11,8 +11,11 @@ import { EvidencePanel } from './EvidencePanel'
 import { ReviewItemList } from './ReviewItemList'
 import { createTasks, getCreateTasksErrorMessage, type CreateTasksResult } from './createTasks'
 import {
+  STATUS_LABEL,
+  STATUS_ORDER,
   countByStatus,
   getInitialSelectedId,
+  getReviewStatus,
   needsValueBeforeConfirm,
   type ReviewFilter,
   type ReviewItem,
@@ -40,7 +43,10 @@ function getSkippedText(result: CreateTasksResult) {
 /** 기능 3.1 · 3.2 · Figma 「검토 화면 v1」 */
 export function ReviewPage() {
   const { documentId } = useParams()
-  const jobId = Number(documentId)
+  return <ReviewDocument key={documentId} jobId={Number(documentId)} />
+}
+
+function ReviewDocument({ jobId }: { jobId: number }) {
   const validJobId = Number.isInteger(jobId) && jobId > 0
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -48,9 +54,9 @@ export function ReviewPage() {
   const [pendingOpen, setPendingOpen] = useState(false)
   const review = useReviewResult(jobId, {
     // 다시 확정해서 이미 만든 체크리스트 · 일정과 달라지면 바로 물어봐요.
-    onPendingChanges: () => {
-      void pending.reload().then((items) => {
-        if (items && items.length > 0) setPendingOpen(true)
+    onPendingChanges: (_count, signal) => {
+      void pending.reload(signal).then((items) => {
+        if (!signal.aborted && items && items.length > 0) setPendingOpen(true)
       })
     },
   })
@@ -88,13 +94,13 @@ export function ReviewPage() {
   }
 
   const { result, items, pendingIds } = review
-  const currentId = selectedId ?? getInitialSelectedId(items)
-  const selectedItem = items.find((item) => item.itemId === currentId)
+  const visibleItems =
+    filter === 'all' ? items : items.filter((item) => getReviewStatus(item) === filter)
+  const currentId = visibleItems.some((item) => item.itemId === selectedId)
+    ? selectedId
+    : getInitialSelectedId(visibleItems)
+  const selectedItem = visibleItems.find((item) => item.itemId === currentId)
   const counts = countByStatus(items)
-  const remainingCount = counts.needs_review + counts.reconfirm
-  const reviewRequiredCount = items.filter(
-    (item) => item.reviewRequired && item.confirmationStatus === 'DRAFT' && !item.excluded,
-  ).length
   const title = getDisplayTitle(result)
 
   function handleEdit(item: ReviewItem) {
@@ -113,12 +119,18 @@ export function ReviewPage() {
     void review.confirmItem(item)
   }
 
+  function handleExclude(item: ReviewItem) {
+    setSelectedId(item.itemId)
+    void review.excludeItem(item)
+  }
+
   async function handleCreate() {
     setCreating(true)
     setCreateError(null)
     setCreated(null)
     try {
       const next = await createTasks(jobId)
+      if (!review.isActive()) return
       if (next.checklistId === null && next.scheduleCount === null) {
         setCreateError('확정한 항목 중에 할 일·일정으로 만들 항목이 없어요.')
       } else if (next.skippedScheduleCount > 0) {
@@ -128,9 +140,9 @@ export function ReviewPage() {
         navigate(next.checklistId !== null ? `/checklists/${next.checklistId}` : '/schedule')
       }
     } catch (error) {
-      setCreateError(getCreateTasksErrorMessage(error))
+      if (review.isActive()) setCreateError(getCreateTasksErrorMessage(error))
     } finally {
-      setCreating(false)
+      if (review.isActive()) setCreating(false)
     }
   }
 
@@ -162,8 +174,9 @@ export function ReviewPage() {
           }
         />
         <AIBubble>
-          항목 {items.length}개를 찾았어요.{' '}
-          {reviewRequiredCount > 0 && `검토가 필요한 ${reviewRequiredCount}개를 먼저 봐 주세요. `}
+          분석 결과 {items.length}개를 확인해 주세요. 확인 대기 {counts.awaiting_confirmation}개 ·
+          검토 필요 {counts.needs_review}개.{' '}
+          {counts.needs_review > 0 && '검토 필요 항목을 먼저 봐 주세요. '}
           <strong>확정한 항목만</strong> 체크리스트와 일정에 들어가요.
         </AIBubble>
 
@@ -180,7 +193,8 @@ export function ReviewPage() {
         )}
 
         <ReviewItemList
-          items={items}
+          items={visibleItems}
+          total={items.length}
           counts={counts}
           filter={filter}
           onFilterChange={setFilter}
@@ -189,14 +203,16 @@ export function ReviewPage() {
           onSelect={(item) => setSelectedId(item.itemId)}
           onEdit={handleEdit}
           onConfirm={handleConfirm}
-          onExclude={(item) => void review.excludeItem(item)}
+          onExclude={handleExclude}
           onRevert={(item) => void review.revertItem(item)}
         />
 
         <footer className="flex items-center justify-between gap-4 pb-[22px]">
           <div className="min-w-0">
             <p className="type-body-13 text-ink-2">
-              확정 {counts.confirmed} · 남은 항목 {remainingCount} · 제외 {counts.excluded}
+              {STATUS_ORDER.map((status) => `${STATUS_LABEL[status]} ${counts[status]}`).join(
+                ' · ',
+              )}
             </p>
             {footerMessage ? (
               <p role="alert" className="type-caption text-error">
@@ -253,7 +269,7 @@ export function ReviewPage() {
           }}
           onExclude={() => {
             setCreated(null)
-            void review.excludeItem(selectedItem)
+            handleExclude(selectedItem)
           }}
         />
       )}

@@ -4,7 +4,6 @@ import {
   REVIEW_SECTIONS,
   STATUS_LABEL,
   STATUS_ORDER,
-  getReviewStatus,
   type ReviewFilter,
   type ReviewItem,
   type ReviewStatus,
@@ -12,6 +11,7 @@ import {
 
 export interface ReviewItemListProps {
   items: ReviewItem[]
+  total: number
   counts: Record<ReviewStatus, number>
   filter: ReviewFilter
   onFilterChange: (filter: ReviewFilter) => void
@@ -26,6 +26,7 @@ export interface ReviewItemListProps {
 
 export function ReviewItemList({
   items,
+  total,
   counts,
   filter,
   onFilterChange,
@@ -37,18 +38,16 @@ export function ReviewItemList({
   onExclude,
   onRevert,
 }: ReviewItemListProps) {
-  const visibleItems =
-    filter === 'all' ? items : items.filter((item) => getReviewStatus(item) === filter)
   const sections = REVIEW_SECTIONS.map((section) => ({
     ...section,
-    items: visibleItems.filter((item) => section.fields.includes(item.field)),
+    items: items.filter((item) => section.fields.includes(item.field)),
   })).filter((section) => section.items.length > 0)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
       <div role="group" aria-label="상태로 거르기" className="flex flex-wrap gap-2">
         <FilterChip selected={filter === 'all'} onClick={() => onFilterChange('all')}>
-          전체 {items.length}
+          전체 {total}
         </FilterChip>
         {STATUS_ORDER.map((status) => (
           <FilterChip

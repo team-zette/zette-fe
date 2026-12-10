@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { confirmAnalysisItems, fetchAnalysisResult, updateAnalysisItem } from '@/lib/analysisJobs'
 import type {
   AnalysisItem,
@@ -39,7 +39,7 @@ function applyConfirm(item: ReviewItem): ReviewItem {
 
 export interface UseReviewResultOptions {
   /** 확정 후 처리 전 반영 대기 변경이 있으면 불려요. (체크리스트 · 일정을 만든 뒤 다시 확정한 경우) */
-  onPendingChanges?: (count: number) => void
+  onPendingChanges?: (count: number, signal: AbortSignal) => void
 }
 
 /** 검토 화면 데이터 — 결과 조회 + 항목 수정 · 제외 · 확정 */
@@ -50,56 +50,79 @@ export function useReviewResult(jobId: number, { onPendingChanges }: UseReviewRe
     onPendingChangesRef.current = onPendingChanges
   })
 
+  const view = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    const controller = new AbortController()
+    view.current = controller
+    return () => controller.abort()
+  }, [jobId])
+
+  const isActive = useCallback(() => view.current?.signal.aborted === false, [])
+
   const [state, setState] = useState<ResultState>({
     status: 'loading',
     result: null,
     items: [],
     error: null,
   })
+  const pendingItemIds = useRef(new Set<number>())
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(new Set())
   const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!Number.isInteger(jobId) || jobId < 1) return
-    const controller = new AbortController()
+    const signal = view.current?.signal
+    if (!signal) return
     setState({ status: 'loading', result: null, items: [], error: null })
-    fetchAnalysisResult(jobId, controller.signal)
+    fetchAnalysisResult(jobId, signal)
       .then((result) => {
+        if (signal.aborted) return
         setState({ status: 'success', result, items: toReviewItems(result), error: null })
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         setState({ status: 'error', result: null, items: [], error })
       })
-    return () => controller.abort()
   }, [jobId])
 
-  const replaceItem = useCallback((itemId: number, next: (item: ReviewItem) => ReviewItem) => {
-    setState((current) => ({
-      ...current,
-      items: current.items.map((item) => (item.itemId === itemId ? next(item) : item)),
-    }))
-  }, [])
+  const replaceItem = useCallback(
+    (itemId: number, next: (item: ReviewItem) => ReviewItem) => {
+      if (!isActive()) return
+      setState((current) => ({
+        ...current,
+        items: current.items.map((item) => (item.itemId === itemId ? next(item) : item)),
+      }))
+    },
+    [isActive],
+  )
 
   /** 같은 항목에 요청이 겹치지 않게 막고, 실패하면 문구를 띄워요. */
   const runItemAction = useCallback(
-    async (item: ReviewItem, action: () => Promise<void>) => {
-      if (pendingIds.has(item.itemId)) return
+    async (
+      item: ReviewItem,
+      action: (beforeConfirm: (saved: boolean) => void) => Promise<void>,
+    ) => {
+      const signal = view.current?.signal
+      const active = pendingItemIds.current
+      if (!signal || signal.aborted || active.has(item.itemId)) return
+      active.add(item.itemId)
+      setPendingIds(new Set(active))
       setActionError(null)
-      setPendingIds((current) => new Set(current).add(item.itemId))
+      let confirmation: { saved: boolean } | undefined
       try {
-        await action()
-      } catch (error) {
-        setActionError(getItemErrorMessage(error))
-      } finally {
-        setPendingIds((current) => {
-          const next = new Set(current)
-          next.delete(item.itemId)
-          return next
+        await action((saved) => {
+          confirmation = { saved }
         })
+      } catch (error) {
+        if (signal.aborted) return
+        const message = getItemErrorMessage(error, confirmation ? 'confirm' : undefined)
+        setActionError(confirmation?.saved ? `변경값은 저장됐어요. ${message}` : message)
+      } finally {
+        active.delete(item.itemId)
+        if (!signal.aborted) setPendingIds(new Set(active))
       }
     },
-    [pendingIds],
+    [],
   )
 
   /** PATCH 후 서버가 돌려준 항목으로 바꿔요. */
@@ -115,20 +138,28 @@ export function useReviewResult(jobId: number, { onPendingChanges }: UseReviewRe
 
   const confirm = useCallback(
     async (item: ReviewItem) => {
+      // 이미 요청한 저장·확정은 원래 문서에 완료하고 화면 갱신만 제한해요.
       const { pendingChangeCount } = await confirmAnalysisItems(jobId, [item.itemId])
+      const signal = view.current?.signal
+      if (!signal || signal.aborted) return
       replaceItem(item.itemId, applyConfirm)
-      if (pendingChangeCount > 0) onPendingChangesRef.current?.(pendingChangeCount)
+      if (pendingChangeCount > 0) onPendingChangesRef.current?.(pendingChangeCount, signal)
     },
     [jobId, replaceItem],
   )
 
   /** 지금 값 그대로 확정 */
-  const confirmItem = (item: ReviewItem) => runItemAction(item, () => confirm(item))
+  const confirmItem = (item: ReviewItem) =>
+    runItemAction(item, (beforeConfirm) => {
+      beforeConfirm(false)
+      return confirm(item)
+    })
 
   /** 제외하고 바로 "제외로 확정" — 확정해야 체크리스트 · 일정에서 빠져요. */
   const excludeItem = (item: ReviewItem) =>
-    runItemAction(item, async () => {
+    runItemAction(item, async (beforeConfirm) => {
       const updated = item.excluded ? item : await patch(item, { excluded: true })
+      beforeConfirm(updated !== item)
       await confirm(updated)
     })
 
@@ -141,12 +172,13 @@ export function useReviewResult(jobId: number, { onPendingChanges }: UseReviewRe
     text: string,
     normalizedValue?: NormalizedValue | null,
   ) =>
-    runItemAction(item, async () => {
+    runItemAction(item, async (beforeConfirm) => {
       const body: UpdateAnalysisItemRequest = {}
       const editedValue = toEditedValue(item, text, normalizedValue)
       if (!isSameValue(editedValue, item.editedValue)) body.editedValue = editedValue
       if (item.excluded) body.excluded = false
       const updated = Object.keys(body).length > 0 ? await patch(item, body) : item
+      beforeConfirm(updated !== item)
       await confirm(updated)
     })
 
@@ -156,7 +188,7 @@ export function useReviewResult(jobId: number, { onPendingChanges }: UseReviewRe
    * - 제외: 제외만 풀어요. 확정했던 항목이면 '재확정 필요'가 돼요.
    */
   const revertItem = (item: ReviewItem) =>
-    runItemAction(item, async () => {
+    runItemAction(item, async (beforeConfirm) => {
       if (item.confirmationStatus === 'NEEDS_RECONFIRM') {
         const { confirmedValue } = item
         let body: UpdateAnalysisItemRequest
@@ -169,7 +201,11 @@ export function useReviewResult(jobId: number, { onPendingChanges }: UseReviewRe
             isSameValue(confirmedValue.normalizedValue, item.normalizedValue)
           body = { editedValue: isAiValue ? null : confirmedValue, excluded: false }
         }
-        const updated = await patch(item, body)
+        const exclusionChanged = body.excluded !== item.excluded
+        const valueChanged =
+          body.editedValue !== undefined && !isSameValue(body.editedValue, item.editedValue)
+        const updated = exclusionChanged || valueChanged ? await patch(item, body) : item
+        beforeConfirm(updated !== item)
         await confirm(updated)
         return
       }
@@ -178,6 +214,7 @@ export function useReviewResult(jobId: number, { onPendingChanges }: UseReviewRe
 
   return {
     ...state,
+    isActive,
     pendingIds,
     actionError,
     clearActionError: () => setActionError(null),

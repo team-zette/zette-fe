@@ -21,7 +21,9 @@ import {
   getDisplayValue,
   getEmptyValueText,
   getHighlights,
+  getItemStatusDescription,
   getLocationParts,
+  getReviewExplanation,
   getReviewStatus,
   type ReviewItem,
 } from './reviewItems'
@@ -79,11 +81,14 @@ export function EvidencePanel({
   const value = draft.trim()
   const status = getReviewStatus(item)
   const locationParts = getLocationParts(item)
+  const reviewExplanation = getReviewExplanation(item)
+  const extractionStatus = getItemStatusDescription(item)
 
   // 기간 · 최종 마감일은 달력으로 고쳐요.
   const dateKind = getDateFieldKind(item.field)
-  const [initialDates] = useState(() => (dateKind ? toDateDraft(dateKind, item) : EMPTY_DATE_DRAFT))
-  const [dates, setDates] = useState(initialDates)
+  const [dates, setDates] = useState(() =>
+    dateKind ? toDateDraft(dateKind, item) : EMPTY_DATE_DRAFT,
+  )
   // 글자를 직접 고치기 전까지는 고른 날짜로 글자를 자동으로 채워요.
   const [memoTouched, setMemoTouched] = useState(false)
   const dateError = dateKind ? validateDateDraft(dateKind, dates) : null
@@ -100,8 +105,8 @@ export function EvidencePanel({
       onConfirm(value)
       return
     }
-    // 달력을 안 건드렸으면 지금 구조화 값(AI 값 포함)을 그대로 써요.
-    const normalized = isSameDraft(dates, initialDates)
+    // 저장 후 확정만 다시 할 때는 서버에 저장된 구조화 값을 재사용해요.
+    const normalized = isSameDraft(dates, toDateDraft(dateKind, item))
       ? getCurrentNormalized(item)
       : buildNormalizedDate(dateKind, dates)
     onConfirm(value, normalized)
@@ -122,12 +127,16 @@ export function EvidencePanel({
         <p className="mt-1.5 type-body-15 text-ink">{FIELD_LABEL[item.field]}</p>
       </div>
 
-      {item.reviewRequired && item.reviewNote && (
+      {reviewExplanation.length > 0 && (
         <Card tone="emphasis" className="flex gap-2.5">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-review-ink" />
           <div>
             <p className="type-body-14 text-review-ink">왜 검토가 필요한가요?</p>
-            <p className="mt-0.5 type-body-13 text-ink">{item.reviewNote}</p>
+            <ul className="mt-0.5 space-y-1 type-body-13 text-ink">
+              {reviewExplanation.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
           </div>
         </Card>
       )}
@@ -135,32 +144,34 @@ export function EvidencePanel({
       <div>
         <FieldLabel>원문 근거</FieldLabel>
         {item.evidenceQuote ? (
-          <>
-            <Card tone="soft" className="mt-1.5">
-              <Quote aria-hidden className="size-4 text-brand" strokeWidth={2.5} />
-              <p className="mt-1.5 type-body-14 text-ink">
-                <HighlightedQuote quote={item.evidenceQuote} highlights={getHighlights(item)} />
-              </p>
-            </Card>
-            {locationParts.length > 0 && (
-              <ul aria-label="원문 위치" className="mt-2 flex flex-wrap gap-1.5">
-                {locationParts.map((location) => (
-                  <li
-                    key={location}
-                    className="rounded-full bg-excluded px-2.5 py-0.5 type-caption text-ink-2"
-                  >
-                    {location}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          <Card tone="soft" className="mt-1.5">
+            <Quote aria-hidden className="size-4 text-brand" strokeWidth={2.5} />
+            <p className="mt-1.5 type-body-14 text-ink">
+              <HighlightedQuote quote={item.evidenceQuote} highlights={getHighlights(item)} />
+            </p>
+          </Card>
         ) : (
           <Card tone="soft" className="mt-1.5 type-body-14 text-ink-2">
             원문에서 근거를 찾지 못했어요. 값을 직접 확인해 주세요.
           </Card>
         )}
       </div>
+
+      {locationParts.length > 0 && (
+        <div>
+          <FieldLabel>원문 위치</FieldLabel>
+          <ul aria-label="원문 위치" className="mt-1.5 flex flex-wrap gap-1.5">
+            {[...new Set(locationParts)].map((location) => (
+              <li
+                key={location}
+                className="rounded-full bg-excluded px-2.5 py-0.5 type-caption wrap-anywhere text-ink-2"
+              >
+                {location}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div>
         <label htmlFor={aiValueId} className="type-caption text-ink-2">
@@ -172,6 +183,9 @@ export function EvidencePanel({
           value={item.sourceValue ?? getEmptyValueText(item)}
           className="mt-1.5"
         />
+        {item.sourceValue && extractionStatus && (
+          <p className="mt-1 type-caption text-ink-2">{extractionStatus}</p>
+        )}
       </div>
 
       {dateKind ? (

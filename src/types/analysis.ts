@@ -28,7 +28,8 @@ export interface SourceLocation {
   paragraphIndex?: number | null
   /** 0부터 */
   tableIndex?: number | null
-  cell?: unknown
+  cell?: string | null
+  imageRegion?: unknown
   locatorText?: string | null
   locationNote?: string | null
 }
