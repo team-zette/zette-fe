@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { cn } from '@/lib/cn'
 import { buildWeeks, WEEKDAYS } from './scheduleLayout'
-import { isPeriod, type ScheduleEvent } from './scheduleMapper'
+import { calendarEventTitle, isPeriod, scheduleTypeLabel, type ScheduleEvent } from './scheduleMapper'
 
 /** 마감 칩 색: 등록 매핑 / 미등록·미확인 / 마지막 반영 실패 */
 function chipClass(e: ScheduleEvent, showSync: boolean) {
@@ -91,10 +91,11 @@ export function ScheduleCalendar({ year, month, events, todayKey, showSync }: Pr
             {week.segments.map((s) => {
               const e = s.event
               const period = isPeriod(e)
+              const label = calendarEventTitle(e)
               return (
                 <div
                   key={`${e.id}-${wi}`}
-                  title={e.title}
+                  title={label}
                   style={{ gridColumn: `${s.colStart} / ${s.colEnd + 1}`, gridRow: s.lane + 1 }}
                   className={cn(
                     'pointer-events-auto flex min-w-0 items-center rounded-sm type-caption',
@@ -106,7 +107,14 @@ export function ScheduleCalendar({ year, month, events, todayKey, showSync }: Pr
                         ),
                   )}
                 >
-                  <span className="min-w-0 truncate">{e.title}</span>
+                  {e.sourceTitle ? (
+                    <>
+                      <span className="mr-1 shrink-0 font-medium">{scheduleTypeLabel(e)}</span>
+                      <span className="min-w-0 truncate">{e.sourceTitle}</span>
+                    </>
+                  ) : (
+                    <span className="min-w-0 truncate">{label}</span>
+                  )}
                 </div>
               )
             })}
