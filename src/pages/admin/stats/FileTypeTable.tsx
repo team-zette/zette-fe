@@ -1,22 +1,19 @@
 import { Card, ProgressBar } from '@/components/ui'
 import { formatNumber } from '@/lib/format'
 import type { FileTypeStats } from '@/types/adminStats'
-import { formatRate } from './statsData'
+import { formatDuration, formatRate } from './statsData'
 
 const TH = 'py-3 text-left font-normal type-body-13 text-ink-2'
 const TD = 'py-3.5 type-body-14 text-ink'
 const FILE_TYPE_LABEL = { PDF: 'PDF', HWP: 'HWP', DOCX: 'DOCX', IMAGE: '이미지' }
 
-function formatDuration(ms: number | null | undefined) {
-  return ms == null ? '—' : `${formatNumber(ms / 1000)}초`
-}
-
 export function FileTypeTable({ fileTypes }: { fileTypes: FileTypeStats[] }) {
   return (
-    <Card className="overflow-x-auto px-5 py-2">
+    // shrink-0: 화면이 낮아도 카드를 줄이지 않고 페이지를 스크롤해요.
+    <Card className="shrink-0 overflow-x-auto px-5 py-2">
       <table className="w-full min-w-[760px] table-fixed">
         <caption className="pt-2 text-left type-body-13 text-ink-2">
-          파일 형식별 처리시간은 성공한 작업의 접수부터 완료까지예요.
+          소요 시간은 성공한 분석 기준, 접수부터 완료까지예요.
         </caption>
         <thead className="border-b border-line">
           <tr>
@@ -28,7 +25,7 @@ export function FileTypeTable({ fileTypes }: { fileTypes: FileTypeStats[] }) {
               '시간 초과',
               '처리 중',
               '성공률',
-              '처리시간 p50 · p95',
+              '소요 시간 (보통 · 느릴 때)',
             ].map((label) => (
               <th scope="col" key={label} className={TH}>
                 {label}
