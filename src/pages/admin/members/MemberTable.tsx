@@ -15,7 +15,8 @@ export interface MemberTableProps {
 
 export function MemberTable({ members, onStatusChange }: MemberTableProps) {
   return (
-    <div className="overflow-x-auto rounded-xl bg-surface">
+    // shrink-0: 화면이 낮아도 표를 줄이지 않고 페이지를 스크롤해요.
+    <div className="shrink-0 overflow-x-auto rounded-xl bg-surface">
       <table className="w-full min-w-[640px] table-fixed">
         <caption className="sr-only">회원 목록</caption>
         <colgroup>
@@ -52,7 +53,7 @@ export function MemberTable({ members, onStatusChange }: MemberTableProps) {
               </td>
             </tr>
           )}
-          {members.map((member, index) => (
+          {members.map((member) => (
             <tr
               key={member.userId}
               // 이용 정지 회원은 한눈에 보이게 배경을 살짝 깔아요.
@@ -71,7 +72,6 @@ export function MemberTable({ members, onStatusChange }: MemberTableProps) {
                   memberId={member.userId}
                   status={member.status}
                   onChange={(status) => onStatusChange(member, status)}
-                  openUpward={index >= members.length - 2 && members.length > 4}
                 />
               </td>
             </tr>

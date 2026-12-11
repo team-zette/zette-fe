@@ -2,11 +2,13 @@ import { Fragment, type ReactNode } from 'react'
 import { Card } from '@/components/ui'
 import { daysUntil, formatNumber } from '@/lib/format'
 import type { AdminStatisticsResponse } from '@/types/adminStats'
-import { formatRate } from './statsData'
+import { formatDurationParts, formatRate } from './statsData'
 
 interface Metric {
   value: string
   unit?: string
+  /** 숫자 앞에 붙는 작은 설명 — 예: '보통', '느릴 때' */
+  prefix?: string
 }
 
 function MetricValue({ metrics }: { metrics: Metric[] }) {
@@ -15,6 +17,7 @@ function MetricValue({ metrics }: { metrics: Metric[] }) {
       {metrics.map((metric, index) => (
         <Fragment key={index}>
           {index > 0 && <span className="mx-1.5">·</span>}
+          {metric.prefix && <span className="mr-1 type-body-14 text-ink-2">{metric.prefix}</span>}
           {metric.value}
           {metric.unit && <span className="ml-0.5 type-body-14 text-ink-2">{metric.unit}</span>}
         </Fragment>
@@ -39,10 +42,6 @@ function SummaryCard({
       {caption && <p className="mt-1 type-caption text-ink-2">{caption}</p>}
     </Card>
   )
-}
-
-function durationMetric(ms: number | null): Metric {
-  return ms === null ? { value: '—' } : { value: formatNumber(ms / 1000), unit: '초' }
 }
 
 export function SummaryCards({ stats }: { stats: AdminStatisticsResponse }) {
@@ -81,9 +80,13 @@ export function SummaryCards({ stats }: { stats: AdminStatisticsResponse }) {
         caption={`성공 ${formatNumber(analysis.succeededCount)} / 종료 ${formatNumber(analysis.successRateDenominator)}건`}
       />
       <SummaryCard
-        label="처리시간 p50 · p95"
-        metrics={[durationMetric(analysis.durationMs.p50), durationMetric(analysis.durationMs.p95)]}
-        caption="성공한 작업의 접수부터 완료까지"
+        // p50(가운데 값)은 '보통', p95(100건 중 95건이 이 안에 끝남)는 '느릴 때'로 보여 줘요.
+        label="분석 소요 시간"
+        metrics={[
+          { prefix: '보통', ...formatDurationParts(analysis.durationMs.p50) },
+          { prefix: '느릴 때', ...formatDurationParts(analysis.durationMs.p95) },
+        ]}
+        caption="성공한 분석 기준, 접수부터 완료까지"
       />
     </section>
   )
