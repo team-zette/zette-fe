@@ -1,5 +1,16 @@
 @import 'tailwindcss';
-
+@font-face {
+  font-family: 'Anemone';
+  src: url('../assets/fonts/Anemone.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Anemone Air';
+  src: url('../assets/fonts/AnemoneAir.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
 /*
  * 제때 디자인 토큰 — Figma '디자인 시스템' 페이지와 1:1로 맞춘 값이에요.
  * Figma 이름 ↔ 코드 클래스 대응표는 README.md의 '디자인 토큰' 절을 보세요.
@@ -7,8 +18,8 @@
  */
 @theme {
   /* ── 글꼴 ─────────────────────────────── */
-  --font-heading: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-heading: 'Anemone', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-body: 'Anemone Air', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* ── 색상 ─────────────────────────────── */
@@ -153,10 +164,10 @@
     height: 100%;
   }
   body {
-    @apply type-body-15 bg-canvas text-ink antialiased;
+    @apply bg-canvas type-body-15 text-ink antialiased;
   }
   /* 근거 문장 형광펜: <mark>공고일 현재</mark> */
   mark {
-    @apply bg-highlight rounded-[3px] px-0.5 text-inherit;
+    @apply rounded-[3px] bg-highlight px-0.5 text-inherit;
   }
 }
