@@ -3,18 +3,18 @@ import { flushSync } from 'react-dom'
 import { RefreshCw } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { AIBubble, Button, Card } from '@/components/ui'
+import { Button, Card } from '@/components/ui'
+import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api'
 import { formatShortDate, formatTime } from '@/lib/format'
 import { getDisplayTitle } from '@/pages/documents/documentList'
+import type { AnalysisFieldKey } from '@/types/analysis'
 import { EvidencePanel } from './EvidencePanel'
 import { ReviewItemList } from './ReviewItemList'
+import { ReviewSummary } from './ReviewSummary'
 import { createTasks, getCreateTasksErrorMessage, type CreateTasksResult } from './createTasks'
 import {
-  STATUS_LABEL,
-  STATUS_ORDER,
   countByStatus,
-  getInitialSelectedId,
   getReviewStatus,
   needsValueBeforeConfirm,
   type ReviewFilter,
@@ -24,6 +24,12 @@ import { PendingChangesDialog } from './PendingChangesDialog'
 import type { PendingDecision } from './pendingChanges'
 import { usePendingChanges } from './usePendingChanges'
 import { useReviewResult } from './useReviewResult'
+
+const TABS = [
+  { id: 'summary', label: '핵심 요약' },
+  { id: 'detail', label: '상세 검토' },
+] as const
+type ReviewTab = (typeof TABS)[number]['id']
 
 function getLoadErrorMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -49,7 +55,11 @@ export function ReviewPage() {
 function ReviewDocument({ jobId }: { jobId: number }) {
   const validJobId = Number.isInteger(jobId) && jobId > 0
   const navigate = useNavigate()
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
+  const evidenceRef = useRef<HTMLElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
+  const summaryTabRef = useRef<HTMLButtonElement>(null)
+  const detailTabRef = useRef<HTMLButtonElement>(null)
   const pending = usePendingChanges(jobId)
   const [pendingOpen, setPendingOpen] = useState(false)
   const review = useReviewResult(jobId, {
@@ -61,6 +71,8 @@ function ReviewDocument({ jobId }: { jobId: number }) {
     },
   })
   const [filter, setFilter] = useState<ReviewFilter>('all')
+  const [tab, setTab] = useState<ReviewTab>('summary')
+  const [openedFields, setOpenedFields] = useState<ReadonlySet<AnalysisFieldKey>>(() => new Set())
   const [selectedId, setSelectedId] = useState<number>()
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
@@ -94,14 +106,63 @@ function ReviewDocument({ jobId }: { jobId: number }) {
   }
 
   const { result, items, pendingIds } = review
-  const visibleItems =
-    filter === 'all' ? items : items.filter((item) => getReviewStatus(item) === filter)
-  const currentId = visibleItems.some((item) => item.itemId === selectedId)
-    ? selectedId
-    : getInitialSelectedId(visibleItems)
-  const selectedItem = visibleItems.find((item) => item.itemId === currentId)
+  function matchesFilter(item: ReviewItem, next: ReviewFilter) {
+    const status = getReviewStatus(item)
+    return (
+      next === 'all' ||
+      status === next ||
+      (next === 'attention' && (status === 'needs_review' || status === 'reconfirm'))
+    )
+  }
+  const visibleItems = items.filter((item) => matchesFilter(item, filter))
+  const selectedItem = visibleItems.find(
+    (item) => item.itemId === selectedId && openedFields.has(item.field),
+  )
   const counts = countByStatus(items)
   const title = getDisplayTitle(result)
+
+  function selectTab(next: ReviewTab) {
+    flushSync(() => setTab(next))
+    pageRef.current?.scrollTo(0, 0)
+  }
+
+  function selectFilter(next: ReviewFilter) {
+    setFilter(next)
+    setSelectedId(undefined)
+    setOpenedFields(
+      new Set(
+        next === 'all'
+          ? []
+          : items.filter((item) => matchesFilter(item, next)).map((item) => item.field),
+      ),
+    )
+  }
+
+  function openField(field: AnalysisFieldKey) {
+    setFilter('all')
+    setOpenedFields(new Set([field]))
+    setSelectedId(undefined)
+    selectTab('detail')
+    detailTabRef.current?.focus()
+  }
+
+  function toggleField(field: AnalysisFieldKey) {
+    if (selectedItem?.field === field) setSelectedId(undefined)
+    setOpenedFields((current) => {
+      const next = new Set(current)
+      if (next.has(field)) next.delete(field)
+      else next.add(field)
+      return next
+    })
+  }
+
+  function handleSelect(item: ReviewItem) {
+    flushSync(() => setSelectedId(item.itemId))
+    if (window.matchMedia('(width < 80rem)').matches) {
+      evidenceRef.current?.focus({ preventScroll: true })
+      evidenceRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }
 
   function handleEdit(item: ReviewItem) {
     // 패널이 이 항목으로 바뀐 뒤에 입력창으로 포커스를 옮겨요.
@@ -132,8 +193,20 @@ function ReviewDocument({ jobId }: { jobId: number }) {
       const next = await createTasks(jobId)
       if (!review.isActive()) return
       if (next.checklistId === null && next.scheduleCount === null) {
-        setCreateError('확정한 항목 중에 할 일·일정으로 만들 항목이 없어요.')
-      } else if (next.skippedScheduleCount > 0) {
+        setCreateError(
+          [...new Set([next.checklistIssue, next.scheduleIssue])].filter(Boolean).join(' '),
+        )
+      } else if (next.checklistId !== null && next.scheduleIssue) {
+        navigate(`/checklists/${next.checklistId}`, {
+          state: {
+            creationNotice: {
+              checklistId: String(next.checklistId),
+              jobId,
+              message: `체크리스트가 준비됐어요. ${next.scheduleIssue}`,
+            },
+          },
+        })
+      } else if (next.skippedScheduleCount > 0 || next.checklistIssue) {
         // 못 넣은 일정이 있으면 바로 넘어가지 않고 알려 줘요.
         setCreated(next)
       } else {
@@ -159,120 +232,213 @@ function ReviewDocument({ jobId }: { jobId: number }) {
   const footerMessage = review.actionError ?? createError
 
   return (
-    <>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 px-7 pt-[22px]">
-        <PageHeader
-          crumb={`내 문서 > ${title}`}
-          title="공고를 이렇게 읽었어요"
-          right={
-            <p className="text-right type-caption text-ink-2">
-              {result.fileName}
-              <br />
-              {formatShortDate(result.completedAt)} {formatTime(result.completedAt)} 분석 · 원본
-              삭제됨
-            </p>
-          }
-        />
-        <AIBubble>
-          분석 결과 {items.length}개를 확인해 주세요. 확인 대기 {counts.awaiting_confirmation}개 ·
-          검토 필요 {counts.needs_review}개.{' '}
-          {counts.needs_review > 0 && '검토 필요 항목을 먼저 봐 주세요. '}
-          <strong>확정한 항목만</strong> 체크리스트와 일정에 들어가요.
-        </AIBubble>
+    <div
+      ref={pageRef}
+      className={cn(
+        'flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-5 sm:px-7',
+        tab === 'detail' && 'xl:overflow-hidden',
+      )}
+    >
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <div className="min-w-0">
+          <p className="type-caption text-ink-2">내 문서 · 분석 결과 검토</p>
+          <h1 className="mt-1 type-heading-26 wrap-anywhere text-ink">{title}</h1>
+        </div>
+        <p className="min-w-0 type-caption wrap-anywhere text-ink-2">
+          {result.fileName !== title && <span className="block">{result.fileName}</span>}
+          {formatShortDate(result.completedAt)} {formatTime(result.completedAt)} 분석 · 원본 삭제됨
+        </p>
+      </header>
 
-        {pending.changes.length > 0 && !pendingOpen && (
-          <Card tone="emphasis" role="status" className="flex items-center gap-3">
-            <RefreshCw aria-hidden className="size-4 shrink-0 text-review-ink" />
-            <p className="min-w-0 flex-1 type-body-14 text-ink">
-              체크리스트·일정에 아직 반영하지 않은 변경이 {pending.changes.length}개 있어요.
-            </p>
-            <Button size="sm" variant="outline" onClick={() => setPendingOpen(true)}>
-              확인하기
-            </Button>
-          </Card>
-        )}
-
-        <ReviewItemList
-          items={visibleItems}
-          total={items.length}
-          counts={counts}
-          filter={filter}
-          onFilterChange={setFilter}
-          selectedId={currentId}
-          pendingIds={pendingIds}
-          onSelect={(item) => setSelectedId(item.itemId)}
-          onEdit={handleEdit}
-          onConfirm={handleConfirm}
-          onExclude={handleExclude}
-          onRevert={(item) => void review.revertItem(item)}
-        />
-
-        <footer className="flex items-center justify-between gap-4 pb-[22px]">
-          <div className="min-w-0">
-            <p className="type-body-13 text-ink-2">
-              {STATUS_ORDER.map((status) => `${STATUS_LABEL[status]} ${counts[status]}`).join(
-                ' · ',
-              )}
-            </p>
-            {footerMessage ? (
-              <p role="alert" className="type-caption text-error">
-                {footerMessage}
-              </p>
-            ) : created ? (
-              <p role="status" className="type-caption text-ink-2">
-                {getSkippedText(created)}
-              </p>
-            ) : (
-              <p className="type-caption text-ink-2">
-                {counts.reconfirm > 0
-                  ? '재확정이 필요한 항목은 다시 확정해야 체크리스트·일정에 반영돼요.'
-                  : '확정하지 않은 항목은 체크리스트·일정에 들어가지 않아요.'}
-              </p>
+      <div
+        role="tablist"
+        aria-label="공고 검토 화면"
+        className="flex shrink-0 gap-5 border-b border-line"
+      >
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            ref={id === 'summary' ? summaryTabRef : detailTabRef}
+            id={`tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            className={cn(
+              'border-b-2 px-1 py-2 type-body-15 font-semibold focus-visible:outline-2 focus-visible:outline-brand',
+              tab === id ? 'border-brand text-brand-dark' : 'border-transparent text-ink-2',
             )}
-          </div>
-          {created ? (
-            <div className="flex shrink-0 gap-2">
-              {created.scheduleCount !== null && (
-                <Button variant="outline" size="lg" onClick={() => navigate('/schedule')}>
-                  일정 보기
-                </Button>
-              )}
-              {created.checklistId !== null && (
-                <Button size="lg" onClick={() => navigate(`/checklists/${created.checklistId}`)}>
-                  체크리스트 보기
-                </Button>
-              )}
-            </div>
-          ) : (
-            <Button
-              size="lg"
-              className="shrink-0"
-              disabled={counts.confirmed === 0 || creating}
-              onClick={() => void handleCreate()}
-            >
-              {creating ? '만드는 중…' : `확정한 ${counts.confirmed}개로 할 일·일정 만들기`}
-            </Button>
-          )}
-        </footer>
+            onClick={() => selectTab(id)}
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+              event.preventDefault()
+              const next =
+                event.key === 'Home'
+                  ? 'summary'
+                  : event.key === 'End'
+                    ? 'detail'
+                    : id === 'summary'
+                      ? 'detail'
+                      : 'summary'
+              selectTab(next)
+              const targetRef = next === 'summary' ? summaryTabRef : detailTabRef
+              targetRef.current?.focus()
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {selectedItem && (
-        <EvidencePanel
-          // 다른 항목을 고르거나 값·상태가 바뀌면 입력값을 새로 채워요.
-          key={`${selectedItem.itemId}-${selectedItem.confirmationStatus}-${selectedItem.excluded}-${selectedItem.editedValue?.text ?? ''}`}
-          item={selectedItem}
-          pending={pendingIds.has(selectedItem.itemId)}
-          inputRef={inputRef}
-          onConfirm={(value, normalizedValue) => {
-            setCreated(null)
-            void review.saveAndConfirm(selectedItem, value, normalizedValue)
-          }}
-          onExclude={() => {
-            setCreated(null)
-            handleExclude(selectedItem)
-          }}
-        />
+      {pending.changes.length > 0 && !pendingOpen && (
+        <Card tone="emphasis" role="status" className="flex items-center gap-3">
+          <RefreshCw aria-hidden className="size-4 shrink-0 text-review-ink" />
+          <p className="min-w-0 flex-1 type-body-14 text-ink">
+            체크리스트·일정에 아직 반영하지 않은 변경이 {pending.changes.length}개 있어요.
+          </p>
+          <Button size="sm" variant="outline" onClick={() => setPendingOpen(true)}>
+            확인하기
+          </Button>
+        </Card>
       )}
+
+      <div
+        id="panel-summary"
+        role="tabpanel"
+        aria-labelledby="tab-summary"
+        hidden={tab !== 'summary'}
+      >
+        {tab === 'summary' && (
+          <ReviewSummary
+            items={items}
+            onOpenField={openField}
+            onOpenNeedsReview={() => {
+              selectFilter('attention')
+              selectTab('detail')
+              detailTabRef.current?.focus()
+            }}
+          />
+        )}
+      </div>
+      <div
+        id="panel-detail"
+        role="tabpanel"
+        aria-labelledby="tab-detail"
+        className={cn(
+          tab === 'detail' && 'flex min-h-0 min-w-0 shrink-0 flex-col gap-4 xl:flex-1 xl:shrink',
+        )}
+        hidden={tab !== 'detail'}
+      >
+        {tab === 'detail' && (
+          <>
+            <div className="grid min-h-0 min-w-0 shrink-0 gap-5 xl:flex-1 xl:shrink xl:grid-cols-[minmax(0,1fr)_minmax(320px,38%)]">
+              <ReviewItemList
+                items={visibleItems}
+                allItems={items}
+                openedFields={openedFields}
+                onToggleField={toggleField}
+                counts={counts}
+                filter={filter}
+                onFilterChange={selectFilter}
+                selectedId={selectedItem?.itemId}
+                pendingIds={pendingIds}
+                onSelect={handleSelect}
+                onEdit={handleEdit}
+                onConfirm={handleConfirm}
+                onExclude={handleExclude}
+                onRevert={(item) => void review.revertItem(item)}
+              />
+              {selectedItem && (
+                <EvidencePanel
+                  key={`${selectedItem.itemId}-${selectedItem.confirmationStatus}-${selectedItem.excluded}-${selectedItem.editedValue?.text ?? ''}`}
+                  item={selectedItem}
+                  pending={pendingIds.has(selectedItem.itemId)}
+                  panelRef={evidenceRef}
+                  inputRef={(element) => {
+                    inputRef.current = element
+                  }}
+                  onConfirm={(value, normalizedValue) => {
+                    setCreated(null)
+                    void review.saveAndConfirm(selectedItem, value, normalizedValue)
+                  }}
+                  onExclude={() => {
+                    setCreated(null)
+                    handleExclude(selectedItem)
+                  }}
+                />
+              )}
+              {!selectedItem && (
+                <p className="hidden self-start py-4 type-body-14 text-ink-2 xl:block">
+                  항목을 선택하면 원문 근거와 수정값을 확인할 수 있어요.
+                </p>
+              )}
+            </div>
+            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+              <div className="min-w-0">
+                {footerMessage ? (
+                  <p role="alert" className="type-caption text-error">
+                    {footerMessage}
+                  </p>
+                ) : created ? (
+                  <p role="status" className="type-caption text-ink-2">
+                    {[
+                      created.scheduleCount !== null &&
+                        `일정 ${created.scheduleCount}개가 준비됐어요.`,
+                      created.checklistIssue,
+                      created.skippedScheduleCount > 0 && getSkippedText(created),
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </p>
+                ) : (
+                  <p className="type-caption text-ink-2">
+                    {counts.reconfirm > 0
+                      ? '재확정이 필요한 항목은 다시 확정해야 체크리스트·일정에 반영돼요.'
+                      : '확정하지 않은 항목은 체크리스트·일정에 들어가지 않아요.'}
+                  </p>
+                )}
+              </div>
+              {created ? (
+                <div className="flex flex-wrap gap-2">
+                  {created.checklistIssue && (
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      disabled={creating}
+                      onClick={() => void handleCreate()}
+                    >
+                      다시 시도
+                    </Button>
+                  )}
+                  {created.scheduleCount !== null && (
+                    <Button variant="outline" size="lg" onClick={() => navigate('/schedule')}>
+                      일정 보기
+                    </Button>
+                  )}
+                  {created.checklistId !== null && (
+                    <Button
+                      size="lg"
+                      onClick={() => navigate(`/checklists/${created.checklistId}`)}
+                    >
+                      체크리스트 보기
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  size="lg"
+                  className="max-w-full whitespace-normal"
+                  disabled={counts.confirmed === 0 || creating}
+                  onClick={() => void handleCreate()}
+                >
+                  {creating ? '만드는 중…' : `확정한 ${counts.confirmed}개로 할 일·일정 만들기`}
+                </Button>
+              )}
+            </footer>
+          </>
+        )}
+      </div>
 
       {pendingOpen && pending.changes.length > 0 && (
         <PendingChangesDialog
@@ -284,6 +450,6 @@ function ReviewDocument({ jobId }: { jobId: number }) {
           onClose={closePending}
         />
       )}
-    </>
+    </div>
   )
 }

@@ -9,11 +9,22 @@ export interface CreateTasksResult {
   scheduleCount: number | null
   /** 날짜가 정해지지 않아 일정으로 못 만든 항목 수 */
   skippedScheduleCount: number
+  checklistIssue: string | null
+  scheduleIssue: string | null
 }
 
-/** 409 는 "만들 확정 항목이 없음" — 실패가 아니라 빈 결과로 봐요. */
-function isNothingToCreate(reason: unknown) {
-  return reason instanceof ApiError && reason.status === 409
+function creationIssue(reason: unknown, target: 'checklist' | 'schedule') {
+  if (reason instanceof ApiError && reason.status === 409 && reason.code === 'NO_CONFIRMED_ITEMS') {
+    return target === 'checklist'
+      ? '체크리스트로 만들 확정 항목이 없어요.'
+      : '일정으로 만들 확정 항목이 없어요. 신청 기간이나 마감일을 확인해 확정해 주세요.'
+  }
+  if (reason instanceof ApiError && reason.status === 401) {
+    return '로그인이 풀렸어요. 다시 로그인해 주세요.'
+  }
+  return target === 'checklist'
+    ? '체크리스트를 만들지 못했어요. 다시 시도해 주세요.'
+    : '일정을 만들지 못했어요. 다시 시도해 주세요.'
 }
 
 /**
@@ -26,15 +37,15 @@ export async function createTasks(jobId: number): Promise<CreateTasksResult> {
     createSchedules(jobId),
   ])
 
-  for (const settled of [checklist, schedules]) {
-    if (settled.status === 'rejected' && !isNothingToCreate(settled.reason)) throw settled.reason
-  }
-
   return {
+    checklistIssue:
+      checklist.status === 'rejected' ? creationIssue(checklist.reason, 'checklist') : null,
+    scheduleIssue:
+      schedules.status === 'rejected' ? creationIssue(schedules.reason, 'schedule') : null,
     checklistId: checklist.status === 'fulfilled' ? checklist.value.checklistId : null,
     scheduleCount: schedules.status === 'fulfilled' ? schedules.value.items.length : null,
     skippedScheduleCount:
-      schedules.status === 'fulfilled' ? schedules.value.skippedItems.length : 0,
+      schedules.status === 'fulfilled' ? (schedules.value.skippedItems?.length ?? 0) : 0,
   }
 }
 

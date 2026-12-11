@@ -1,6 +1,7 @@
-import { Fragment, useId, useState, type ReactNode, type Ref } from 'react'
+import { Fragment, useId, useState, type Ref } from 'react'
 import { Lock, Quote, TriangleAlert } from 'lucide-react'
-import { Badge, Button, Card, Input } from '@/components/ui'
+import { Badge, Button, Card } from '@/components/ui'
+import { cn } from '@/lib/cn'
 import type { NormalizedValue } from '@/types/analysis'
 import {
   EMPTY_DATE_DRAFT,
@@ -34,7 +35,7 @@ function escapeRegExp(text: string) {
 
 /** 근거 문장에서 highlights 부분만 형광펜(<mark>)으로 칠해요. */
 function HighlightedQuote({ quote, highlights = [] }: { quote: string; highlights?: string[] }) {
-  const terms = highlights.filter(Boolean)
+  const terms = highlights.filter((term) => term && term !== quote)
   if (terms.length === 0) return <>{quote}</>
 
   const pattern = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'g')
@@ -53,16 +54,15 @@ function HighlightedQuote({ quote, highlights = [] }: { quote: string; highlight
   )
 }
 
-function FieldLabel({ children }: { children: ReactNode }) {
-  return <p className="type-caption text-ink-2">{children}</p>
-}
+const labelClass = 'type-body-14 font-semibold text-ink'
 
 export interface EvidencePanelProps {
   item: ReviewItem
   /** 서버에 저장하는 중이면 버튼을 막아요. */
   pending: boolean
   /** 목록의 '수정'을 누르면 이 입력창으로 포커스를 옮겨요. */
-  inputRef: Ref<HTMLInputElement>
+  inputRef: (element: HTMLInputElement | HTMLTextAreaElement | null) => void
+  panelRef: Ref<HTMLElement>
   /** 날짜 항목은 달력에서 고른 구조화 값을 같이 넘겨요. 글자 항목은 undefined */
   onConfirm: (value: string, normalizedValue?: NormalizedValue | null) => void
   onExclude: () => void
@@ -72,11 +72,11 @@ export function EvidencePanel({
   item,
   pending,
   inputRef,
+  panelRef,
   onConfirm,
   onExclude,
 }: EvidencePanelProps) {
   const [draft, setDraft] = useState(getDisplayValue(item))
-  const aiValueId = useId()
   const draftId = useId()
   const value = draft.trim()
   const status = getReviewStatus(item)
@@ -115,111 +115,119 @@ export function EvidencePanel({
   return (
     <aside
       aria-label="근거 확인"
-      className="flex w-[410px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line bg-surface p-6"
+      ref={panelRef}
+      tabIndex={-1}
+      className="flex min-h-0 min-w-0 flex-col rounded-xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-brand"
     >
-      <div className="flex items-center justify-between">
-        <h2 className="type-heading-20">근거 확인</h2>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
+        <div>
+          <p className="type-caption text-ink-2">근거 확인</p>
+          <h2 className="type-heading-20 text-ink">{FIELD_LABEL[item.field]}</h2>
+        </div>
         <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
+        <a
+          href="#review-item-list"
+          className="w-full rounded-sm type-body-13 text-brand-dark underline focus-visible:outline-2 focus-visible:outline-brand xl:hidden"
+        >
+          항목 목록으로
+        </a>
       </div>
 
-      <div>
-        <FieldLabel>항목</FieldLabel>
-        <p className="mt-1.5 type-body-15 text-ink">{FIELD_LABEL[item.field]}</p>
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-5 p-4 sm:px-5 xl:overflow-y-auto">
+        {reviewExplanation.length > 0 && (
+          <Card tone="emphasis" className="flex gap-2.5">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-review-ink" />
+            <div>
+              <h3 className="type-body-14 font-semibold text-review-ink">검토 필요 사유</h3>
+              <ul className="mt-1 space-y-1 text-sm leading-relaxed wrap-anywhere text-ink">
+                {reviewExplanation.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            </div>
+          </Card>
+        )}
 
-      {reviewExplanation.length > 0 && (
-        <Card tone="emphasis" className="flex gap-2.5">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-review-ink" />
-          <div>
-            <p className="type-body-14 text-review-ink">왜 검토가 필요한가요?</p>
-            <ul className="mt-0.5 space-y-1 type-body-13 text-ink">
-              {reviewExplanation.map((reason) => (
-                <li key={reason}>{reason}</li>
+        <div>
+          <h3 className={labelClass}>원문 근거</h3>
+          {item.evidenceQuote ? (
+            <Card tone="soft" className="mt-1.5">
+              <Quote aria-hidden className="size-4 text-brand" strokeWidth={2.5} />
+              <blockquote className="mt-2 text-base leading-[1.7] wrap-anywhere whitespace-pre-wrap text-ink">
+                <HighlightedQuote quote={item.evidenceQuote} highlights={getHighlights(item)} />
+              </blockquote>
+            </Card>
+          ) : (
+            <Card tone="soft" className="mt-1.5 type-body-14 text-ink-2">
+              원문에서 근거를 찾지 못했어요. 값을 직접 확인해 주세요.
+            </Card>
+          )}
+        </div>
+
+        {locationParts.length > 0 && (
+          <details className="rounded-md border border-line px-3 py-2">
+            <summary className="cursor-pointer rounded-sm type-body-13 font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand">
+              원문 위치
+            </summary>
+            <ul aria-label="원문 위치" className="mt-2 space-y-1">
+              {[...new Set(locationParts)].map((location) => (
+                <li key={location} className="type-body-13 wrap-anywhere text-ink-2">
+                  {location}
+                </li>
               ))}
             </ul>
-          </div>
-        </Card>
-      )}
-
-      <div>
-        <FieldLabel>원문 근거</FieldLabel>
-        {item.evidenceQuote ? (
-          <Card tone="soft" className="mt-1.5">
-            <Quote aria-hidden className="size-4 text-brand" strokeWidth={2.5} />
-            <p className="mt-1.5 type-body-14 text-ink">
-              <HighlightedQuote quote={item.evidenceQuote} highlights={getHighlights(item)} />
-            </p>
-          </Card>
-        ) : (
-          <Card tone="soft" className="mt-1.5 type-body-14 text-ink-2">
-            원문에서 근거를 찾지 못했어요. 값을 직접 확인해 주세요.
-          </Card>
+          </details>
         )}
-      </div>
 
-      {locationParts.length > 0 && (
         <div>
-          <FieldLabel>원문 위치</FieldLabel>
-          <ul aria-label="원문 위치" className="mt-1.5 flex flex-wrap gap-1.5">
-            {[...new Set(locationParts)].map((location) => (
-              <li
-                key={location}
-                className="rounded-full bg-excluded px-2.5 py-0.5 type-caption wrap-anywhere text-ink-2"
-              >
-                {location}
-              </li>
-            ))}
-          </ul>
+          <h3 className={labelClass}>AI 추출값</h3>
+          <p className="mt-1.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink">
+            {item.sourceValue && item.sourceValue === item.evidenceQuote
+              ? '위 원문 근거와 같아요.'
+              : (item.sourceValue ?? getEmptyValueText(item))}
+          </p>
+          {item.sourceValue && extractionStatus && (
+            <p className="mt-1 type-caption text-ink-2">{extractionStatus}</p>
+          )}
         </div>
-      )}
 
-      <div>
-        <label htmlFor={aiValueId} className="type-caption text-ink-2">
-          AI가 읽은 값
-        </label>
-        <Input
-          id={aiValueId}
-          readOnly
-          value={item.sourceValue ?? getEmptyValueText(item)}
-          className="mt-1.5"
-        />
-        {item.sourceValue && extractionStatus && (
-          <p className="mt-1 type-caption text-ink-2">{extractionStatus}</p>
-        )}
-      </div>
-
-      {dateKind ? (
-        <DateValueEditor
-          kind={dateKind}
-          dates={dates}
-          onDatesChange={handleDatesChange}
-          memo={draft}
-          onMemoChange={(memo) => {
-            setMemoTouched(true)
-            setDraft(memo)
-          }}
-          inputRef={inputRef}
-          dateError={dateError}
-        />
-      ) : (
-        <div>
-          <label htmlFor={draftId} className="type-caption text-ink-2">
-            내 수정값
-          </label>
-          <Input
-            id={draftId}
-            ref={inputRef}
-            value={draft}
-            placeholder="확정할 값을 입력해 주세요"
-            onChange={(event) => setDraft(event.target.value)}
-            error={value === ''}
-            className="mt-1.5"
+        {dateKind ? (
+          <DateValueEditor
+            kind={dateKind}
+            dates={dates}
+            onDatesChange={handleDatesChange}
+            memo={draft}
+            onMemoChange={(memo) => {
+              setMemoTouched(true)
+              setDraft(memo)
+            }}
+            inputRef={inputRef}
+            dateError={dateError}
           />
-        </div>
-      )}
+        ) : (
+          <div>
+            <label htmlFor={draftId} className={labelClass}>
+              내 수정값
+            </label>
+            <textarea
+              id={draftId}
+              ref={inputRef}
+              value={draft}
+              placeholder="확정할 값을 입력해 주세요"
+              onChange={(event) => setDraft(event.target.value)}
+              aria-invalid={value === '' || undefined}
+              rows={3}
+              className={cn(
+                'mt-1.5 block w-full resize-y rounded-md border bg-surface px-3 py-2 text-sm leading-relaxed text-ink focus-visible:outline-2 focus-visible:outline-brand',
+                value === '' ? 'border-error' : 'border-line',
+              )}
+            />
+          </div>
+        )}
+      </div>
 
-      <div className="mt-auto flex flex-col gap-3 pt-4">
-        <div className="flex gap-2">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-line p-4 sm:px-5">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             size="lg"

@@ -46,6 +46,7 @@ export function AppLayout({ variant = 'user' }: { variant?: 'user' | 'admin' }) 
 function AuthenticatedLayout() {
   const { user, logout } = useAuth()
   const isSchedule = useMatch('/schedule') !== null
+  const isReview = useMatch('/documents/:documentId/review') !== null
   const [logoutError, setLogoutError] = useState<string | null>(null)
   const logoutLock = useRef(false)
   const reviewCount = useReviewCount()
@@ -76,6 +77,7 @@ function AuthenticatedLayout() {
     <div className={cn('flex h-full', isSchedule ? 'min-h-0 overflow-hidden' : 'min-h-[640px]')}>
       <Sidebar
         variant="user"
+        compactOnNarrow={isReview}
         me={me}
         counts={reviewCount ? { '/documents': `검토 ${reviewCount}` } : undefined}
         onLogout={() => void handleLogout()}

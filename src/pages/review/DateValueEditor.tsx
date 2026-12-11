@@ -39,11 +39,11 @@ export function DateValueEditor({
   const hintId = useId()
 
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="mb-1.5 type-caption text-ink-2">내 수정값</legend>
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <legend className="mb-1.5 type-body-14 font-semibold text-ink">내 수정값</legend>
 
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-32 flex-1">
           <SmallLabel htmlFor={startId}>{kind === 'period' ? '시작일' : '마감일'}</SmallLabel>
           <Input
             id={startId}
@@ -58,10 +58,7 @@ export function DateValueEditor({
         </div>
         {kind === 'period' && (
           <>
-            <span aria-hidden className="pb-3 type-body-14 text-ink-2">
-              –
-            </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-32 flex-1">
               <SmallLabel htmlFor={endId}>끝나는 날</SmallLabel>
               <Input
                 id={endId}

@@ -12,7 +12,7 @@ import type {
 export type ReviewStatus =
   'awaiting_confirmation' | 'needs_review' | 'reconfirm' | 'confirmed' | 'excluded'
 
-export type ReviewFilter = ReviewStatus | 'all'
+export type ReviewFilter = ReviewStatus | 'all' | 'attention'
 
 /** 목록에서 쓰기 편하게 어느 필드의 항목인지 붙여 둬요. */
 export type ReviewItem = AnalysisItem & { field: AnalysisFieldKey }
@@ -58,15 +58,6 @@ export const FIELD_LABEL: Record<AnalysisFieldKey, string> = {
   applicationMethods: '신청 방법',
   requiredActions: '해야 할 일',
 }
-
-/** 목록에서 묶어 보여 주는 단위 */
-export const REVIEW_SECTIONS: { title: string; fields: AnalysisFieldKey[] }[] = [
-  { title: '신청 대상·조건', fields: ['eligibilityConditions'] },
-  { title: '기간 · 최종 마감일', fields: ['periods', 'finalDeadlines'] },
-  { title: '제출 서류', fields: ['requiredDocuments'] },
-  { title: '신청 방법', fields: ['applicationMethods'] },
-  { title: '해야 할 일', fields: ['requiredActions'] },
-]
 
 export function toReviewItems(result: AnalysisResultResponse): ReviewItem[] {
   return FIELD_ORDER.flatMap((field) =>
@@ -162,16 +153,6 @@ export function getLocationParts(item: AnalysisItem): string[] {
   return parts
 }
 
-/** 목록 행 아래 한 줄: 원문 p.1 · 신청 안내 */
-export function getLocationText(item: AnalysisItem) {
-  const location = item.sourceLocation
-  const parts = getLocationParts(item)
-  if (location?.page != null || location?.section) {
-    return parts.slice(0, location.page != null && location.section ? 2 : 1).join(' · ')
-  }
-  return parts[0] ?? '원문 위치 정보 없음'
-}
-
 /** 근거 문장에서 칠할 부분 — AI가 읽은 값과 위치 문장 */
 export function getHighlights(item: AnalysisItem) {
   const quote = item.evidenceQuote ?? ''
@@ -225,15 +206,6 @@ export function countByStatus(items: AnalysisItem[]): Record<ReviewStatus, numbe
   }
   for (const item of items) counts[getReviewStatus(item)] += 1
   return counts
-}
-
-/** 처음 열 때 고를 항목: 검토가 필요한 항목 먼저 */
-export function getInitialSelectedId(items: ReviewItem[]) {
-  return (
-    items.find((item) => getReviewStatus(item) === 'needs_review') ??
-    items.find((item) => getReviewStatus(item) === 'awaiting_confirmation') ??
-    items[0]
-  )?.itemId
 }
 
 /** 항목 수정 · 확정 실패 문구 */
