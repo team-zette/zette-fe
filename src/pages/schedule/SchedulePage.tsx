@@ -63,6 +63,8 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
     ? 'REAUTH_REQUIRED'
     : google.connection?.status
   const showGoogle = google.enabled && !!googleStatus && googleStatus !== 'UNAVAILABLE'
+  // 등록 배지 · 칩 색 · 범례는 연결된 뒤에만 보여요. 연결 전엔 위쪽 연결 카드만 둬요.
+  const showSync = google.enabled && googleStatus === 'CONNECTED' && schedulesReady
   const canExport = showGoogle && !google.busy && schedulesReady
 
   useEffect(() => {
@@ -172,14 +174,12 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
           month={cursor.m}
           events={events}
           todayKey={toKey(today)}
-          showSync={google.enabled && schedulesReady}
+          showSync={showSync}
         />
         <ul className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 type-caption text-ink-2">
           <Legend swatch="bg-brand/15">기간</Legend>
-          <Legend swatch="bg-brand">
-            {google.enabled && schedulesReady ? 'Google Calendar 등록 마감' : '마감'}
-          </Legend>
-          {google.enabled && schedulesReady && (
+          <Legend swatch="bg-brand">{showSync ? 'Google Calendar 등록 마감' : '마감'}</Legend>
+          {showSync && (
             <>
               <Legend swatch="border border-review bg-surface">미등록·등록 여부 미확인</Legend>
               <Legend swatch="bg-error-soft">마지막 반영 실패</Legend>
@@ -249,7 +249,7 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
         <h2 className="type-heading-20">
           이번 달 일정{status === 'ready' ? ` ${monthEvents.length}` : ''}
         </h2>
-        {google.enabled && schedulesReady && monthEvents.length > 0 && (
+        {showSync && monthEvents.length > 0 && (
           <p className="type-caption text-ink-2">
             등록과 마지막 반영은 제때에 저장된 기록이에요. 현재 이벤트 상태는 Google Calendar에서
             확인해 주세요.
@@ -284,7 +284,7 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
                   key={event.id}
                   event={event}
                   googleCanExport={canExport}
-                  showSync={google.enabled}
+                  showSync={showSync}
                   onAddToGoogle={(id) => setConsentIds([id])}
                   onEdit={
                     google.busy

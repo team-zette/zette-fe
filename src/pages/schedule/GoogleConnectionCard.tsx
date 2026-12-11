@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react'
-import { Badge, Button, Card } from '@/components/ui'
+import { Badge, Button, Card, GoogleButton } from '@/components/ui'
 import type { GoogleConnectionStatus } from '@/types/schedule'
 
 export function GoogleConnectionCard({
@@ -51,9 +51,9 @@ export function GoogleConnectionCard({
           ? 'Google Calendar 권한이 만료되거나 철회돼서 새 일정을 넣을 수 없어요. 다시 인증해 주세요.'
           : '일정은 제때 안에서 그대로 볼 수 있어요. 원하면 Google Calendar에도 넣을 수 있어요.'}
       </p>
-      <Button size="sm" onClick={onAction} disabled={disabled}>
+      <GoogleButton size="sm" onClick={onAction} disabled={disabled}>
         {expired ? '다시 인증' : 'Google Calendar 연결'}
-      </Button>
+      </GoogleButton>
     </Card>
   )
 }

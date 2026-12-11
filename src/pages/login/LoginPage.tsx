@@ -1,6 +1,6 @@
 import { AlertTriangle, Lock, RefreshCw } from 'lucide-react'
 import { useSearchParams } from 'react-router'
-import { Button } from '@/components/ui'
+import { GoogleButton } from '@/components/ui'
 import { startGoogleLogin } from '@/lib/authApi'
 import { LoginIllustration } from '@/pages/login/LoginIllustration'
 
@@ -105,9 +105,10 @@ export function LoginPage() {
             </div>
 
             {/* 로그인 버튼 */}
-            <Button variant="outline" size="lg" className="w-full" onClick={handleLogin}>
-              {isExpired ? '다시 로그인' : isFailed ? '다시 시도' : 'Google 계정으로 계속하기'}
-            </Button>
+            {/* 만료 · 실패 상황은 위 알림이 설명하고, 버튼 문구는 Google 허용 문구로 고정해요. */}
+            <GoogleButton fullWidth onClick={handleLogin}>
+              Google 계정으로 로그인
+            </GoogleButton>
 
             {/* 안내 문구 */}
             <ul className="flex flex-col gap-2.5 type-body-13 text-ink-2">
