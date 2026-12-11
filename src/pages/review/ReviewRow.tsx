@@ -5,7 +5,7 @@ import { formatDateDraft, getDateFieldKind, toDateDraft } from './dateValue'
 import {
   STATUS_LABEL,
   STATUS_TONE,
-  getDisplayValue,
+  getReviewDisplayValue,
   getEmptyValueText,
   getItemStatusDescription,
   getReviewStatus,
@@ -65,7 +65,7 @@ export function ReviewRow({
   onRevert,
 }: ReviewRowProps) {
   const status = getReviewStatus(item)
-  const value = getDisplayValue(item)
+  const value = getReviewDisplayValue(item)
   const extractionStatus = value ? getItemStatusDescription(item) : undefined
   const dateKind = getDateFieldKind(item.field)
   const dateLabel = dateKind ? formatDateDraft(dateKind, toDateDraft(dateKind, item)) : ''

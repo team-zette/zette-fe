@@ -20,6 +20,7 @@ import {
   STATUS_LABEL,
   STATUS_TONE,
   getDisplayValue,
+  getDocumentDisplayValue,
   getEmptyValueText,
   getHighlights,
   getItemStatusDescription,
@@ -180,11 +181,14 @@ export function EvidencePanel({
         )}
 
         <div>
-          <h3 className={labelClass}>AI 추출값</h3>
+          <h3 className={labelClass}>
+            {item.field === 'requiredDocuments' && item.editedValue ? '수정한 값' : 'AI 추출값'}
+          </h3>
           <p className="mt-1.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink">
-            {item.sourceValue && item.sourceValue === item.evidenceQuote
-              ? '위 원문 근거와 같아요.'
-              : (item.sourceValue ?? getEmptyValueText(item))}
+            {getDocumentDisplayValue(item) ??
+              (item.sourceValue && item.sourceValue === item.evidenceQuote
+                ? '위 원문 근거와 같아요.'
+                : (item.sourceValue ?? getEmptyValueText(item)))}
           </p>
           {item.sourceValue && extractionStatus && (
             <p className="mt-1 type-caption text-ink-2">{extractionStatus}</p>
