@@ -1,9 +1,13 @@
 import { FilterChip } from '@/components/ui'
+import { ChevronDown } from 'lucide-react'
+import type { AnalysisFieldKey } from '@/types/analysis'
 import { ReviewRow } from './ReviewRow'
 import {
-  REVIEW_SECTIONS,
+  FIELD_LABEL,
+  FIELD_ORDER,
   STATUS_LABEL,
   STATUS_ORDER,
+  getReviewStatus,
   type ReviewFilter,
   type ReviewItem,
   type ReviewStatus,
@@ -11,7 +15,9 @@ import {
 
 export interface ReviewItemListProps {
   items: ReviewItem[]
-  total: number
+  allItems: ReviewItem[]
+  openedFields: ReadonlySet<AnalysisFieldKey>
+  onToggleField: (field: AnalysisFieldKey) => void
   counts: Record<ReviewStatus, number>
   filter: ReviewFilter
   onFilterChange: (filter: ReviewFilter) => void
@@ -26,7 +32,9 @@ export interface ReviewItemListProps {
 
 export function ReviewItemList({
   items,
-  total,
+  allItems,
+  openedFields,
+  onToggleField,
   counts,
   filter,
   onFilterChange,
@@ -38,17 +46,34 @@ export function ReviewItemList({
   onExclude,
   onRevert,
 }: ReviewItemListProps) {
-  const sections = REVIEW_SECTIONS.map((section) => ({
-    ...section,
-    items: items.filter((item) => section.fields.includes(item.field)),
-  })).filter((section) => section.items.length > 0)
+  const sections = FIELD_ORDER.map((field) => ({
+    field,
+    total: allItems.filter((item) => item.field === field).length,
+    reviewCount: allItems.filter(
+      (item) => item.field === field && getReviewStatus(item) === 'needs_review',
+    ).length,
+    items: items.filter((item) => item.field === field),
+  }))
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
-      <div role="group" aria-label="상태로 거르기" className="flex flex-wrap gap-2">
+    <div
+      id="review-item-list"
+      tabIndex={-1}
+      className="flex min-h-0 min-w-0 flex-col gap-5 xl:overflow-y-auto xl:pr-2"
+    >
+      <div
+        role="group"
+        aria-label="상태로 거르기"
+        className="flex flex-wrap gap-2 bg-canvas py-1 xl:sticky xl:top-0 xl:z-10"
+      >
         <FilterChip selected={filter === 'all'} onClick={() => onFilterChange('all')}>
-          전체 {total}
+          전체 {allItems.length}
         </FilterChip>
+        {filter === 'attention' && (
+          <FilterChip selected onClick={() => onFilterChange('attention')}>
+            검토·재확정 {counts.needs_review + counts.reconfirm}
+          </FilterChip>
+        )}
         {STATUS_ORDER.map((status) => (
           <FilterChip
             key={status}
@@ -60,30 +85,59 @@ export function ReviewItemList({
         ))}
       </div>
 
-      {sections.length === 0 && (
+      {items.length === 0 && (
         <p className="py-10 text-center type-body-14 text-ink-2">해당하는 항목이 없어요.</p>
       )}
 
-      {sections.map((section) => (
-        <section key={section.title}>
-          <h2 className="type-heading-17 text-ink">{section.title}</h2>
-          <ul className="mt-1.5 divide-y divide-line overflow-hidden rounded-xl bg-surface">
-            {section.items.map((item) => (
-              <ReviewRow
-                key={item.itemId}
-                item={item}
-                selected={item.itemId === selectedId}
-                pending={pendingIds.has(item.itemId)}
-                onSelect={() => onSelect(item)}
-                onEdit={() => onEdit(item)}
-                onConfirm={() => onConfirm(item)}
-                onExclude={() => onExclude(item)}
-                onRevert={() => onRevert(item)}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <div className="divide-y divide-line border-y border-line">
+        {sections.map((section) => {
+          const isOpen = openedFields.has(section.field)
+          return (
+            <section key={section.field}>
+              <h2>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`review-${section.field}`}
+                  onClick={() => onToggleField(section.field)}
+                  className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-1 py-4 text-left text-ink focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  <span className="flex-1 type-heading-17">{FIELD_LABEL[section.field]}</span>
+                  <span className="type-caption text-ink-2">{section.total}개</span>
+                  {section.reviewCount > 0 && (
+                    <span className="type-caption text-review-ink">
+                      검토 필요 {section.reviewCount}
+                    </span>
+                  )}
+                  <ChevronDown aria-hidden className={isOpen ? 'size-4 rotate-180' : 'size-4'} />
+                </button>
+              </h2>
+              <div id={`review-${section.field}`} hidden={!isOpen}>
+                {isOpen &&
+                  (section.items.length === 0 ? (
+                    <p className="px-1 pb-4 type-body-14 text-ink-2">해당하는 항목이 없어요.</p>
+                  ) : (
+                    <ul className="mb-3 divide-y divide-line rounded-xl bg-surface">
+                      {section.items.map((item) => (
+                        <ReviewRow
+                          key={item.itemId}
+                          item={item}
+                          selected={item.itemId === selectedId}
+                          pending={pendingIds.has(item.itemId)}
+                          onSelect={() => onSelect(item)}
+                          onEdit={() => onEdit(item)}
+                          onConfirm={() => onConfirm(item)}
+                          onExclude={() => onExclude(item)}
+                          onRevert={() => onRevert(item)}
+                        />
+                      ))}
+                    </ul>
+                  ))}
+              </div>
+            </section>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import { SquareCheck } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ApiError } from '@/lib/api'
@@ -84,6 +85,11 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 export function ChecklistPage() {
+  const { checklistId } = useParams()
+  const { state } = useLocation() as {
+    state: { creationNotice?: { checklistId: string; jobId: number; message: string } } | null
+  }
+  const creationNotice = state?.creationNotice
   const [lists, setLists] = useState<ChecklistSummary[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selected, setSelected] = useState<ChecklistDetail | null>(null)
@@ -132,7 +138,7 @@ export function ChecklistPage() {
         if (cancelled) return
 
         setLists(summaries)
-        setSelectedId(summaries[0]?.id ?? null)
+        setSelectedId(summaries.find((list) => list.id === checklistId)?.id ?? summaries[0]?.id ?? null)
       } catch (error) {
         if (!cancelled) {
           setListError(getErrorMessage(error, '체크리스트 목록을 불러오지 못했어요.'))
@@ -149,7 +155,7 @@ export function ChecklistPage() {
     return () => {
       cancelled = true
     }
-  }, [listRetry])
+  }, [checklistId, listRetry])
 
   /** 선택된 체크리스트 상세 조회 */
   useEffect(() => {
@@ -389,6 +395,21 @@ export function ChecklistPage() {
         {selected && selected.id === selectedId && !detailLoading && !detailError && (
           <>
             <ChecklistHeader list={selected} />
+
+            {creationNotice?.checklistId === selected.id && (
+              <div
+                role="status"
+                className="rounded-md bg-surface px-3.5 py-2.5 type-body-13 text-ink-2"
+              >
+                <p>{creationNotice.message}</p>
+                <Link
+                  className="text-brand underline"
+                  to={`/documents/${creationNotice.jobId}/review`}
+                >
+                  검토 화면으로 돌아가기
+                </Link>
+              </div>
+            )}
 
             <div className="flex items-center gap-2 rounded-md bg-surface px-3.5 py-2.5">
               <SquareCheck aria-hidden className="size-4 shrink-0 text-brand" />
