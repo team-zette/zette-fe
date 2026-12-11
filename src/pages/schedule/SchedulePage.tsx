@@ -16,6 +16,7 @@ import { ScheduleEditDialog } from './ScheduleEditDialog'
 import { ScheduleListRow } from './ScheduleListRow'
 import { eventsInMonth, toKey } from './scheduleLayout'
 import { mapSchedule, type ScheduleEvent } from './scheduleMapper'
+import { useScheduleSourceTitles } from './useScheduleSourceTitles'
 import { useGoogleCalendar } from './useGoogleCalendar'
 
 const errorMessage = (cause: unknown, fallback: string) =>
@@ -92,8 +93,9 @@ function SchedulePageContent({ userId }: { userId: number | undefined }) {
     return () => controller.abort()
   }, [loadKey])
 
+  const sourceTitles = useScheduleSourceTitles(items)
   const events = items.flatMap((item): ScheduleEvent[] => {
-    const event = mapSchedule(item)
+    const event = mapSchedule(item, sourceTitles.get(item.jobId))
     return event ? [event] : []
   })
   const monthEvents = eventsInMonth(cursor.y, cursor.m, events)

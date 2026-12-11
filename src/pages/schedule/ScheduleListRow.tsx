@@ -3,7 +3,7 @@ import { Badge, Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatFullDate, formatTime } from '@/lib/format'
 import { parseKey, WEEKDAYS } from './scheduleLayout'
-import { scheduleSubtitle, type ScheduleEvent } from './scheduleMapper'
+import { isPeriod, scheduleSubtitle, scheduleTypeLabel, shortDate, type ScheduleEvent } from './scheduleMapper'
 
 interface Props {
   event: ScheduleEvent
@@ -50,8 +50,25 @@ export function ScheduleListRow({
 
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
         <div className="flex min-w-0 flex-col gap-1 self-stretch">
-          <strong className="type-body-14 font-normal wrap-anywhere">{event.title}</strong>
-          <small className="type-caption wrap-anywhere text-ink-2">{scheduleSubtitle(event)}</small>
+          <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
+            <strong className="min-w-0 type-body-14 font-normal wrap-anywhere">
+              {event.sourceTitle ?? event.title}
+            </strong>
+            <Badge tone={isPeriod(event) ? 'confirmed' : 'excluded'} className="shrink-0">
+              {scheduleTypeLabel(event)}
+            </Badge>
+          </div>
+          <small className="type-caption wrap-anywhere text-ink-2">
+            {isPeriod(event)
+              ? scheduleSubtitle(event)
+              : [shortDate(event.start), event.endTime, event.note].filter(Boolean).join(' · ')}
+          </small>
+          {event.sourceTitle && event.title !== event.sourceTitle && (
+            <details className="min-w-0 type-caption text-ink-2">
+              <summary className="cursor-pointer">저장된 일정 제목</summary>
+              <p className="mt-1 wrap-anywhere">{event.title}</p>
+            </details>
+          )}
         </div>
 
         {showSync && (

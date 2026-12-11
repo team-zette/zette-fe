@@ -3,6 +3,7 @@ import type { GoogleCalendarScheduleStatus, ScheduleResponse, ScheduleType } fro
 export interface ScheduleEvent {
   id: number
   title: string
+  sourceTitle?: string
   type: ScheduleType
   start: string // YYYY-MM-DD
   end?: string
@@ -27,10 +28,11 @@ export const timePart = (v: string) => /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})/.exec(v
  * 서버 일정 1건 → 화면용 이벤트
  * 기간 일정에 한쪽 날짜만 있으면 해당 날짜에 배치해요.
  */
-export function mapSchedule(r: ScheduleResponse): ScheduleEvent | null {
+export function mapSchedule(r: ScheduleResponse, sourceTitle?: string): ScheduleEvent | null {
   const base = {
     id: r.scheduleId,
     title: r.name,
+    sourceTitle,
     type: r.type,
     emphasis: false,
     googleCalendar: getScheduleRegistration(r),
@@ -56,6 +58,11 @@ export function mapSchedule(r: ScheduleResponse): ScheduleEvent | null {
 }
 
 export const isPeriod = (e: ScheduleEvent) => e.type === 'PERIOD'
+
+export const scheduleTypeLabel = (event: ScheduleEvent) => (isPeriod(event) ? '기간' : '마감')
+
+export const calendarEventTitle = (event: ScheduleEvent) =>
+  event.sourceTitle ? `${scheduleTypeLabel(event)} · ${event.sourceTitle}` : event.title
 
 export const shortDate = (key: string) => {
   const [, m, d] = key.split('-').map(Number)
