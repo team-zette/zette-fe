@@ -82,6 +82,51 @@ export function getDisplayValue(item: AnalysisItem) {
   return item.editedValue?.text ?? item.sourceValue ?? ''
 }
 
+/** 제출 서류 제목과 조건은 화면에서만 조합해요. 수정 입력과 확정값은 기존 값을 사용해요. */
+export function getDocumentDisplayValue(item: ReviewItem): string | undefined {
+  if (item.field !== 'requiredDocuments') return undefined
+
+  const normalized = item.editedValue?.normalizedValue ?? item.normalizedValue
+  if (!normalized) return item.editedValue?.text
+  const name = normalized.name
+  if (typeof name !== 'string' || !name.trim()) return item.editedValue?.text
+
+  const requiredness =
+    normalized.requiredness === 'required'
+      ? '필수'
+      : normalized.requiredness === 'conditional'
+        ? '조건부'
+        : normalized.requiredness === 'optional'
+          ? '선택'
+          : undefined
+  const alternatives = [
+    normalized.alternativeSetOperator === 'any_of' && '대체 묶음 중 하나',
+    normalized.alternativeSetOperator === 'all_of' && '대체 묶음 모두',
+    normalized.bundleOperator === 'any_of' && '묶음 내 조건 중 하나',
+    normalized.bundleOperator === 'all_of' && '묶음 내 조건 모두',
+    normalized.clauseOperator === 'any_of' && '그룹 내 서류 중 하나',
+    normalized.clauseOperator === 'all_of' && '그룹 내 서류 모두',
+    normalized.alternativeGroupId && !normalized.alternativeSetOperator && '대체 서류',
+  ]
+  const condition = typeof normalized.condition === 'string' ? normalized.condition.trim() : ''
+  const recency =
+    typeof normalized.recencyRequirement === 'string' ? normalized.recencyRequirement.trim() : ''
+  const issuedWithin = /^(\d+\s*(?:일|주|개월|년)\s*이내)\s*발급(?:받은|된)?\s*서류만\s*가능[.。]?$/.exec(
+    condition,
+  )?.[1]
+  const sameRecency =
+    recency === condition || issuedWithin?.replace(/\s+/g, '') === recency.replace(/\s+/g, '')
+
+  const qualifiers = [requiredness, condition, sameRecency ? undefined : recency, ...alternatives]
+    .filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
+  const title = item.editedValue?.text ?? name.trim()
+  return qualifiers.length ? `${title} · ${qualifiers.join(' · ')}` : title
+}
+
+export function getReviewDisplayValue(item: ReviewItem) {
+  return getDocumentDisplayValue(item) ?? getDisplayValue(item)
+}
+
 const ITEM_STATUS_DESCRIPTION: Partial<Record<AnalysisItem['itemStatus'], string>> = {
   NOT_FOUND: '문서에서 해당 정보를 찾지 못했습니다.',
   INSUFFICIENT_EVIDENCE: '해당 정보를 확정할 수 있는 충분한 근거가 없습니다.',

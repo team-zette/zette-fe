@@ -1,7 +1,7 @@
 import { ArrowRight, TriangleAlert } from 'lucide-react'
 import type { AnalysisFieldKey } from '@/types/analysis'
 import { formatDateDraft, toDateDraft, type DateFieldKind } from './dateValue'
-import { getDisplayValue, getEmptyValueText, getReviewStatus, type ReviewItem } from './reviewItems'
+import { getDocumentDisplayValue, getDisplayValue, getEmptyValueText, getReviewDisplayValue, getReviewStatus, type ReviewItem } from './reviewItems'
 
 const QUESTIONS = [
   { field: 'eligibilityConditions', title: '누가 신청할 수 있나요?' },
@@ -11,7 +11,7 @@ const QUESTIONS = [
 ] as const
 
 function itemText(item: ReviewItem) {
-  return getDisplayValue(item) || getEmptyValueText(item)
+  return getReviewDisplayValue(item) || getEmptyValueText(item)
 }
 
 function dateText(items: ReviewItem[], kind: DateFieldKind) {
@@ -90,11 +90,20 @@ export function ReviewSummary({
         {QUESTIONS.map(({ field, title }) => {
           const entries = forField(field)
           const [first, ...remaining] = entries
+          const documents = field === 'requiredDocuments' && entries.length > 1
+            ? entries.filter((item) => getDocumentDisplayValue(item) !== undefined)
+            : []
           const showFirst = first && (field !== 'requiredDocuments' || entries.length === 1)
           return (
             <section key={field} className="py-4 first:pt-0">
               <h2 className="type-heading-17 text-ink">{title}</h2>
-              {showFirst ? (
+              {documents.length > 0 ? (
+                <ul className="mt-2 list-disc space-y-1 pl-5 type-body-14 wrap-anywhere text-ink">
+                  {documents.map((item) => (
+                    <li key={item.itemId}>{itemText(item)}</li>
+                  ))}
+                </ul>
+              ) : showFirst ? (
                 <>
                   {itemText(first).length > 220 ? (
                     <details className="mt-2">
