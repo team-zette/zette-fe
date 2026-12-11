@@ -1,5 +1,5 @@
 import { Check, Pencil, Trash2 } from 'lucide-react'
-import { Badge, Button } from '@/components/ui'
+import { Badge, Button, GoogleButton } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatFullDate, formatTime } from '@/lib/format'
 import { parseKey, WEEKDAYS } from './scheduleLayout'
@@ -71,29 +71,36 @@ export function ScheduleListRow({
           )}
         </div>
 
-        {showSync && (
+        {/* 연결됐을 때만 보여요. 아직 안 넣은 일정은 배지 없이 '추가' 버튼만 둬요. */}
+        {showSync && registration && (
           <div className="flex max-w-full flex-wrap items-center gap-1.5">
-            <Badge tone={registration?.registered ? 'confirmed' : 'excluded'} className="min-h-6">
-              {registration?.registered && <Check size={12} aria-hidden />}
-              {registration?.registered ? '등록됨' : registration ? '미등록' : '등록 여부 미확인'}
-            </Badge>
-            {registration?.status && (
-              <Badge tone={registration.status === 'FAILED' ? 'failed' : 'excluded'}>
-                마지막 반영 {registration.status === 'FAILED' ? '실패' : '성공'}
+            {registration.registered && (
+              <Badge tone="confirmed" className="min-h-6">
+                <Check size={12} aria-hidden />
+                등록됨
               </Badge>
             )}
-            {googleCanExport && registration && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-w-full rounded-full"
-                onClick={() => onAddToGoogle(event.id)}
-              >
-                <span className="min-w-0 type-caption wrap-anywhere whitespace-normal">
-                  {registration.registered ? '변경 반영' : 'Google Calendar에 추가'}
-                </span>
-              </Button>
+            {registration.status === 'FAILED' && <Badge tone="failed">마지막 반영 실패</Badge>}
+            {registration.registered && registration.status === 'SUCCEEDED' && (
+              <Badge tone="excluded">마지막 반영 성공</Badge>
             )}
+            {googleCanExport &&
+              (registration.registered ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="max-w-full rounded-full"
+                  onClick={() => onAddToGoogle(event.id)}
+                >
+                  <span className="min-w-0 type-caption wrap-anywhere whitespace-normal">
+                    변경 반영
+                  </span>
+                </Button>
+              ) : (
+                <GoogleButton size="sm" onClick={() => onAddToGoogle(event.id)}>
+                  Google Calendar에 추가
+                </GoogleButton>
+              ))}
           </div>
         )}
         {showSync && hasSyncTime && (
