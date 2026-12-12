@@ -21,7 +21,7 @@ function dateText(items: ReviewItem[], kind: DateFieldKind) {
   if (!getDisplayValue(item)) return getEmptyValueText(item)
   return (
     formatDateDraft(kind, toDateDraft(kind, item)) ||
-    (kind === 'deadline' ? '마감일 미확정' : '신청 기간 미확정')
+    (kind === 'deadline' ? '마감일 미확정' : '기간 미확정')
   )
 }
 
@@ -44,7 +44,7 @@ export function ReviewSummary({
   const reviewCount = items.filter(needsReview).length
   const dates = [
     { field: 'finalDeadlines', title: '신청 마감일', kind: 'deadline' },
-    { field: 'periods', title: '신청 기간', kind: 'period' },
+    { field: 'periods', title: '기간', kind: 'period' },
   ] as const
 
   return (

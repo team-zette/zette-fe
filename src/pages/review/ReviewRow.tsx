@@ -95,7 +95,7 @@ export function ReviewRow({
         </span>
         {dateKind && (
           <span className="type-heading-17 wrap-anywhere text-ink">
-            {dateLabel || (dateKind === 'deadline' ? '마감일 미확정' : '신청 기간 미확정')}
+            {dateLabel || (dateKind === 'deadline' ? '마감일 미확정' : '기간 미확정')}
           </span>
         )}
         <span className="max-w-full min-w-0">
