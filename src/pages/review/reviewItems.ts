@@ -52,7 +52,7 @@ export const FIELD_ORDER: AnalysisFieldKey[] = [
 
 export const FIELD_LABEL: Record<AnalysisFieldKey, string> = {
   eligibilityConditions: '신청 대상·조건',
-  periods: '신청 기간',
+  periods: '기간',
   finalDeadlines: '최종 마감일',
   requiredDocuments: '제출 서류',
   applicationMethods: '신청 방법',
@@ -181,29 +181,37 @@ export function needsValueBeforeConfirm(item: AnalysisItem) {
   )
 }
 
-/** 원문 위치 조각: p.1 · 신청 안내 · 표 2 · 3번째 문단 */
+/** 확인된 원문 위치만 검토 화면용으로 표시한다. */
 export function getLocationParts(item: AnalysisItem): string[] {
   const location = item.sourceLocation
   if (!location) return []
   const parts: string[] = []
-  if (location.page != null) parts.push(`p.${location.page}`)
-  if (location.section) parts.push(location.section)
+  if (location.page != null) parts.push(`${location.page}페이지`)
+  if (location.section) {
+    const sectionNumber = /^Section(\d+)$/.exec(location.section)?.[1]
+    parts.push(sectionNumber == null ? location.section : `${Number(sectionNumber) + 1}절`)
+  }
   if (location.tableIndex != null) parts.push(`표 ${location.tableIndex + 1}`)
   if (location.paragraphIndex != null) parts.push(`${location.paragraphIndex + 1}번째 문단`)
-  if (location.cell) parts.push(`셀 ${location.cell}`)
-  if (location.locatorText) parts.push(location.locatorText)
+  if (location.cell) {
+    const address = /^([A-Z]+)([1-9]\d*)$/.exec(location.cell)
+    const range = /^[A-Z]+[1-9]\d*:[A-Z]+[1-9]\d*$/.test(location.cell)
+    if (address) parts.push(`${address[1]}열 ${address[2]}행`)
+    else parts.push(range ? `병합 셀 ${location.cell}` : `셀 ${location.cell}`)
+  }
+  const hint = location.locatorText?.trim().replace(/^p\.\s*(\d+)$/i, '$1페이지')
+  if (hint) parts.push(location.page != null ? hint.replace(/^페이지 (상단|중단|하단)$/, '$1') : hint)
   if (location.locatorType === 'document_scope' && parts.length === 0) parts.push('문서 전체')
-  if (location.locatorType === 'image_region' && location.imageRegion) parts.push('이미지 영역')
-  if (location.locationNote) parts.push(location.locationNote)
-  return parts
+  if (location.locatorType === 'image_region' && location.imageRegion && !hint?.startsWith('이미지 ')) {
+    parts.push('이미지 영역')
+  }
+  return [...new Set(parts)]
 }
 
-/** 근거 문장에서 칠할 부분 — AI가 읽은 값과 위치 문장 */
+/** 원문에 실제로 포함된 추출값만 강조한다. */
 export function getHighlights(item: AnalysisItem) {
-  const quote = item.evidenceQuote ?? ''
-  return [item.sourceValue, item.sourceLocation?.locatorText].filter(
-    (term): term is string => !!term && quote.includes(term),
-  )
+  const value = item.sourceValue
+  return value && item.evidenceQuote?.includes(value) ? [value] : []
 }
 
 /**
