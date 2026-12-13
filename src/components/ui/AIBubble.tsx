@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { BrandLogo } from './BrandLogo'
 import { cn } from '@/lib/cn'
 
 /**
@@ -19,12 +20,7 @@ export function AIBubble({ children, className }: AIBubbleProps) {
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="grid size-[30px] shrink-0 place-items-center rounded-[10px] bg-brand type-button-sm text-surface"
-      >
-        제
-      </span>
+      <BrandLogo variant="symbol" className="size-[30px] min-w-[30px] rounded-[10px] p-0.5" />
       <p className="type-body-14 text-ink [&_strong]:font-normal [&_strong]:text-brand">
         {children}
       </p>

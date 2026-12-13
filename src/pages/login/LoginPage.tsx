@@ -1,6 +1,7 @@
 import { AlertTriangle, Lock, RefreshCw } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { GoogleButton } from '@/components/ui'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { startGoogleLogin } from '@/lib/authApi'
 import { LoginIllustration } from '@/pages/login/LoginIllustration'
 
@@ -31,23 +32,10 @@ export function LoginPage() {
       <div className="flex min-h-screen min-w-[1280px]">
         {/* 왼쪽 브랜드 영역 */}
         <section className="flex min-h-[800px] min-w-[760px] flex-1 flex-col overflow-hidden bg-ink px-16 py-14 text-on-dark">
-          {/* 로고 묶음 */}
-          <div className="flex items-center gap-2.5 px-2 pb-4.5">
-            <span
-              aria-hidden="true"
-              className="grid size-8.5 shrink-0 place-items-center rounded-[11px] bg-brand type-heading-17 text-surface"
-            >
-              제
-            </span>
-
-            <div className="flex flex-col gap-1.25">
-              <p className="type-heading-20">제때</p>
-              <p className="type-caption opacity-60">ZETTE</p>
-            </div>
-          </div>
+          <BrandLogo variant="full-dark" />
 
           {/* 메인 문구 */}
-          <div className="mt-24 flex flex-col gap-4.5">
+          <div className="mt-18 flex flex-col gap-4">
             <h1 className="type-display text-surface">
               공고문을,
               <br />
@@ -68,7 +56,7 @@ export function LoginPage() {
 
         {/* 오른쪽 로그인 영역 */}
         <section className="flex min-h-[800px] w-[520px] shrink-0 flex-col justify-center bg-canvas px-18">
-          <div className="flex w-full flex-col gap-6">
+          <div className="flex w-full flex-col gap-5">
             {/* 세션 만료 */}
             {isExpired && (
               <div
@@ -95,8 +83,7 @@ export function LoginPage() {
               </div>
             )}
 
-            {/* 제목 묶음 (간격 6) */}
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <h2 className="type-heading-26 text-ink">시작해 볼까요?</h2>
 
               <p className="type-body-14 text-ink-2">

@@ -40,7 +40,7 @@ export function DateValueEditor({
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-1.5 type-body-14 font-semibold text-ink">내 수정값</legend>
+      <legend className="mb-1.5 type-body-14 font-semibold text-ink">수정할 내용</legend>
 
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-32 flex-1">

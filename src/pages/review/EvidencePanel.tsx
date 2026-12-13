@@ -15,6 +15,7 @@ import {
   type DateDraft,
 } from './dateValue'
 import { DateValueEditor } from './DateValueEditor'
+import { getDocumentDetails } from './reviewDocuments'
 import {
   FIELD_LABEL,
   STATUS_LABEL,
@@ -84,6 +85,8 @@ export function EvidencePanel({
   const locationParts = getLocationParts(item)
   const reviewExplanation = getReviewExplanation(item)
   const extractionStatus = getItemStatusDescription(item)
+  const original = { ...item, editedValue: null }
+  const document = getDocumentDetails(original)
 
   // 기간 · 최종 마감일은 달력으로 고쳐요.
   const dateKind = getDateFieldKind(item.field)
@@ -139,7 +142,7 @@ export function EvidencePanel({
           <Card tone="emphasis" className="flex gap-2.5">
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-review-ink" />
             <div>
-              <h3 className="type-body-14 font-semibold text-review-ink">검토 필요 사유</h3>
+              <h3 className="type-body-14 font-semibold text-review-ink">확인해 주세요</h3>
               <ul className="mt-1 space-y-1 text-sm leading-relaxed wrap-anywhere text-ink">
                 {reviewExplanation.map((reason) => (
                   <li key={reason}>{reason}</li>
@@ -182,14 +185,25 @@ export function EvidencePanel({
 
         <div>
           <h3 className={labelClass}>
-            {item.field === 'requiredDocuments' && item.editedValue ? '수정한 값' : 'AI 추출값'}
+            문서에서 읽은 내용
           </h3>
-          <p className="mt-1.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink">
-            {getDocumentDisplayValue(item) ??
-              (item.sourceValue && item.sourceValue === item.evidenceQuote
-                ? '위 원문 근거와 같아요.'
-                : (item.sourceValue ?? getEmptyValueText(item)))}
-          </p>
+          {document ? (
+            <div className="mt-1.5 space-y-1 wrap-anywhere whitespace-pre-wrap">
+              <p className="type-body-14 font-semibold text-ink">{document.name}</p>
+              {document.requiredness && <p className="type-caption text-ink-2">{document.requiredness}</p>}
+              {document.condition && <p className="type-body-13 text-ink-2">제출 조건: {document.condition}</p>}
+              {document.recency && document.recency !== document.condition && (
+                <p className="type-body-13 text-ink-2">발급 기준: {document.recency}</p>
+              )}
+            </div>
+          ) : (
+            <p className="mt-1.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-ink">
+              {getDocumentDisplayValue(original) ??
+                (item.sourceValue && item.sourceValue === item.evidenceQuote
+                  ? '위 원문 근거와 같아요.'
+                  : (item.sourceValue ?? getEmptyValueText(item)))}
+            </p>
+          )}
           {item.sourceValue && extractionStatus && (
             <p className="mt-1 type-caption text-ink-2">{extractionStatus}</p>
           )}
@@ -211,7 +225,7 @@ export function EvidencePanel({
         ) : (
           <div>
             <label htmlFor={draftId} className={labelClass}>
-              내 수정값
+              수정할 내용
             </label>
             <textarea
               id={draftId}
