@@ -14,6 +14,12 @@ export function getDocumentDetails(item: ReviewItem) {
   const name = text(value?.name)
   if (item.field !== 'requiredDocuments' || !name) return undefined
   const requiredness = value?.requiredness
+  const formats = Array.isArray(value?.acceptedFormats)
+    ? [...new Set(value.acceptedFormats.flatMap((entry) => {
+      const format = text(entry)
+      return format ? [format.toUpperCase()] : []
+    }))]
+    : []
   return {
     name: item.editedValue?.text ?? name,
     requiredness: requiredness === 'required' ? '필수 제출'
@@ -21,6 +27,7 @@ export function getDocumentDetails(item: ReviewItem) {
         : requiredness === 'optional' ? '선택 제출' : undefined,
     condition: text(value?.condition),
     recency: text(value?.recencyRequirement),
+    formats: formats.length ? formats.join(' 또는 ') : undefined,
   }
 }
 

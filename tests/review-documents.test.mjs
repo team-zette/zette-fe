@@ -48,6 +48,15 @@ const fixture = () => [
   doc(5, { alternativeBundleId: 'B2', alternativeClauseId: 'C3' }),
 ]
 
+test('서류 형식은 중복 없이 택일로 표시하고 편집된 값의 우선순위를 유지한다', () => {
+  const item = doc(1, { acceptedFormats: ['hwp', 'PDF', 'pdf', ' ', null] })
+  assert.equal(getDocumentDetails(item).formats, 'HWP 또는 PDF')
+  assert.equal(getDocumentDetails(doc(2)).formats, undefined)
+  assert.equal(getDocumentDetails({
+    ...item, editedValue: { text: '수정한 서류명', normalizedValue: { name: '서류', acceptedFormats: ['pdf'] } },
+  }).formats, 'PDF')
+})
+
 function renderSummary(items) {
   return renderToStaticMarkup(createElement(ReviewSummary, {
     items, onOpenField() {}, onOpenNeedsReview() {},
