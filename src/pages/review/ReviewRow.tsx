@@ -129,6 +129,9 @@ export function ReviewRow({
               제출 조건: {document.condition}
             </span>
           )}
+          {document?.formats && (
+            <span className="block type-body-13 wrap-anywhere text-ink-2">제출 가능 형식: {document.formats}</span>
+          )}
           {document?.recency && document.recency !== document.condition && (
             <span className="block type-body-13 wrap-anywhere whitespace-pre-wrap text-ink-2">
               발급 기준: {document.recency}

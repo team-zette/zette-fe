@@ -192,6 +192,7 @@ export function EvidencePanel({
               <p className="type-body-14 font-semibold text-ink">{document.name}</p>
               {document.requiredness && <p className="type-caption text-ink-2">{document.requiredness}</p>}
               {document.condition && <p className="type-body-13 text-ink-2">제출 조건: {document.condition}</p>}
+              {document.formats && <p className="type-body-13 text-ink-2">제출 가능 형식: {document.formats}</p>}
               {document.recency && document.recency !== document.condition && (
                 <p className="type-body-13 text-ink-2">발급 기준: {document.recency}</p>
               )}
