@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { Calendar, ChartColumn, FileText, LogOut, SquareCheck, Upload, Users } from 'lucide-react'
 import { NavLink } from 'react-router'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import { cn } from '@/lib/cn'
 
 interface NavItem {
@@ -50,21 +51,11 @@ export function Sidebar({
         compactOnNarrow && 'max-md:w-14 max-md:px-1.5',
       )}
     >
-      <div
-        className={cn(
-          'flex items-center gap-2.5 px-2 pb-[18px]',
-          compactOnNarrow && 'max-md:justify-center max-md:px-0',
-        )}
-      >
-        <span
-          aria-hidden
-          className="grid size-[34px] place-items-center rounded-[11px] bg-brand type-heading-17 text-surface"
-        >
-          제
-        </span>
-        <div className={compactOnNarrow ? 'max-md:sr-only' : undefined}>
-          <p className="type-heading-20 leading-none">제때</p>
-          <p className="mt-1 text-[10.5px] tracking-[0.08em] opacity-60">ZETTE</p>
+      <div className="flex items-center gap-2.5 pb-[18px]">
+        <BrandLogo variant="symbol" className="size-[34px] rounded-[11px] p-0.5" />
+        <div className={cn('flex h-[34px] flex-col justify-between', compactOnNarrow && 'max-md:sr-only')}>
+          <p className="type-heading-20 leading-[18px]">제때</p>
+          <p className="text-[10.5px] leading-[8px] tracking-[0.08em] opacity-60">ZETTE</p>
         </div>
         {variant === 'admin' && (
           <span className="ml-auto rounded-md bg-review px-1.5 text-[10.5px] text-on-accent">
