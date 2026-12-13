@@ -2,10 +2,12 @@ import type { ReactNode } from 'react'
 import { Badge, Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatDateDraft, getDateFieldKind, toDateDraft } from './dateValue'
+import { getDocumentDetails } from './reviewDocuments'
 import {
   STATUS_LABEL,
   STATUS_TONE,
   getReviewDisplayValue,
+  getEligibilityDetails,
   getEmptyValueText,
   getItemStatusDescription,
   getReviewStatus,
@@ -52,6 +54,8 @@ export interface ReviewRowProps {
   onConfirm: () => void
   onExclude: () => void
   onRevert: () => void
+  documentLayout?: boolean
+  commonDocumentCondition?: string
 }
 
 export function ReviewRow({
@@ -63,20 +67,25 @@ export function ReviewRow({
   onConfirm,
   onExclude,
   onRevert,
+  documentLayout,
+  commonDocumentCondition,
 }: ReviewRowProps) {
   const status = getReviewStatus(item)
   const value = getReviewDisplayValue(item)
+  const eligibility = getEligibilityDetails(item)
   const extractionStatus = value ? getItemStatusDescription(item) : undefined
   const dateKind = getDateFieldKind(item.field)
   const dateLabel = dateKind ? formatDateDraft(dateKind, toDateDraft(dateKind, item)) : ''
   const highlighted = status === 'needs_review'
   const isDraft = highlighted || status === 'awaiting_confirmation'
+  const document = documentLayout ? getDocumentDetails(item) : undefined
 
   return (
     <li
       aria-busy={pending || undefined}
       className={cn(
-        'relative flex min-w-0 flex-col gap-2 border-l-4 px-3 py-3 first:rounded-t-xl last:rounded-b-xl sm:px-4',
+        'relative flex min-w-0 flex-col border-l-4 px-3 first:rounded-t-xl last:rounded-b-xl sm:px-4',
+        document ? 'gap-1 py-2 md:flex-row md:items-start md:gap-3' : 'gap-2 py-3',
         ROW_BG[status],
         selected ? (highlighted ? 'border-review' : 'border-brand') : 'border-transparent',
       )}
@@ -85,10 +94,14 @@ export function ReviewRow({
         type="button"
         onClick={onSelect}
         aria-current={selected ? 'true' : undefined}
-        className="flex min-w-0 flex-col items-start gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-brand"
+        className={cn(
+          'flex min-w-0 flex-col items-start gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-brand',
+          document && 'md:flex-1',
+        )}
       >
-        <span className="flex flex-wrap items-center gap-2 md:min-h-[34px] md:pr-40">
+        <span className={cn('flex flex-wrap items-center gap-2', !document && 'md:min-h-[34px] md:pr-40')}>
           <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
+          {document?.requiredness && <span className="type-caption text-ink-2">{document.requiredness}</span>}
           {dateKind === 'deadline' && (
             <span className="type-caption text-brand-dark">최종 마감일</span>
           )}
@@ -99,21 +112,35 @@ export function ReviewRow({
           </span>
         )}
         <span className="max-w-full min-w-0">
+          {eligibility && (
+            <span className="block type-body-14 font-semibold wrap-anywhere text-ink">{eligibility.title}</span>
+          )}
           <span
             className={cn(
               'block text-base leading-[1.65] wrap-anywhere whitespace-pre-wrap',
+              document && 'font-semibold',
               status === 'excluded' || !value ? 'text-ink-2' : 'text-ink',
             )}
           >
-            {value !== dateLabel || !dateLabel ? value || getEmptyValueText(item) : null}
+            {document?.name ?? (value !== dateLabel || !dateLabel ? value || getEmptyValueText(item) : null)}
           </span>
+          {document?.condition && document.condition !== commonDocumentCondition && (
+            <span className="block type-body-13 wrap-anywhere whitespace-pre-wrap text-ink-2">
+              제출 조건: {document.condition}
+            </span>
+          )}
+          {document?.recency && document.recency !== document.condition && (
+            <span className="block type-body-13 wrap-anywhere whitespace-pre-wrap text-ink-2">
+              발급 기준: {document.recency}
+            </span>
+          )}
           {extractionStatus && (
             <span className="block type-caption text-ink-2">{extractionStatus}</span>
           )}
         </span>
       </button>
 
-      <div className="flex flex-wrap items-center justify-end gap-1 md:absolute md:top-3 md:right-4">
+      <div className={cn('flex flex-wrap items-center justify-end gap-1', document ? 'md:flex-none' : 'md:absolute md:top-3 md:right-4')}>
         {isDraft && (
           <>
             <TextButton onClick={onEdit} disabled={pending}>

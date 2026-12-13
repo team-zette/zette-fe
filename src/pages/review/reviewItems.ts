@@ -124,7 +124,89 @@ export function getDocumentDisplayValue(item: ReviewItem): string | undefined {
 }
 
 export function getReviewDisplayValue(item: ReviewItem) {
-  return getDocumentDisplayValue(item) ?? getDisplayValue(item)
+  return getDocumentDisplayValue(item) ?? getEligibilityDetails(item)?.detail ??
+    getActionDisplayValue(item) ?? getDisplayValue(item)
+}
+
+function getActionDisplayValue(item: ReviewItem) {
+  if (item.field !== 'requiredActions' || item.itemStatus !== 'PRESENT' || item.editedValue) return
+  const action = item.normalizedValue?.action
+  if (typeof action !== 'string' || !action.trim()) return
+  const compact = (text: string) => text.normalize('NFC').replace(/\s+/g, '')
+  const source = getDisplayValue(item).trim()
+  // Only remove a leading attachment to the preceding navigation clause.
+  if (compact(source.replace(/^(?:에서|으로|로)\s*[,，]\s*/, '')) === compact(action) &&
+      compact(item.evidenceQuote ?? '').includes(compact(action))) return action.trim()
+}
+
+const CONDITION_COMPARISONS: Record<string, { label: string; evidence: RegExp }> = {
+  not_equals: { label: '제외', evidence: /제외|불가|아닌|아니|≠|!=/ },
+  at_least: { label: '이상', evidence: /이\s*상|최소|≥|>=/ },
+  at_most: { label: '이하', evidence: /이\s*하|이내|최대|≤|<=/ },
+  required: { label: '필수', evidence: /필수|반드시|해야|가능한\s*자/ },
+  prohibited: { label: '불가', evidence: /불가|금지|제외|않/ },
+}
+
+export function getEligibilityDetails(item: ReviewItem) {
+  const attribute = item.normalizedValue?.attribute
+  if (item.field !== 'eligibilityConditions' || item.itemStatus !== 'PRESENT' || item.editedValue ||
+      typeof attribute !== 'string' || !attribute.trim() || !item.evidenceQuote) return
+  return { title: attribute.trim(), detail: getEligibilityDisplayValue(item) ?? getDisplayValue(item) }
+}
+
+function getEligibilityDisplayValue(item: ReviewItem): string | undefined {
+  if (item.field !== 'eligibilityConditions' || item.itemStatus !== 'PRESENT' ||
+      item.editedValue || item.reviewRequired || !item.evidenceQuote) return
+
+  const normalized = item.normalizedValue
+  if (!normalized) return
+  const { subject, attribute, comparator, value, unit, condition, exceptions, ...extra } = normalized
+  if (Object.values(extra).some((part) => part != null)) return
+  const text = (part: unknown) => typeof part === 'string' && part.trim() ? part.trim() : undefined
+  const compact = (part: string) => part.normalize('NFC').replace(/\s+/g, '')
+  const label = text(attribute)
+  const target = text(value)
+  const quote = item.evidenceQuote.replace(/^\s*\d+(?:\.\d+)*\.\s+/, '')
+  const supports = (part: string) => compact(quote).includes(compact(part))
+  const subjectText = text(subject)
+  const unitText = text(unit)
+  const conditionText = text(condition)
+  if (!label || !target || !supports(target)) return
+  if (unit != null && (!unitText || !supports(unitText))) return
+  if (condition != null && (!conditionText || !supports(conditionText))) return
+  if (!Array.isArray(exceptions) || exceptions.some((entry) =>
+    typeof entry !== 'string' || !entry.trim() || !supports(entry))) return
+
+  // A flat condition cannot recover a relationship or qualifier omitted by extraction.
+  const parts = [subjectText, target, unitText, conditionText, ...exceptions].filter(Boolean).join(' ')
+  const qualifiers = /(?:그리고|또는|및|혹은|동시에|모두|중\s*하나|예외|제외|단\s*[,.:]|\d{2,4}\s*년|\d+\s*월|기준|만점|이상|이하|이내|미만|초과|>=|<=|!=|[≥≤≠<>]|\d+(?:\.\d+)?(?![\d.]|\s*년제))/g
+  const comparison = typeof comparator === 'string' && Object.hasOwn(CONDITION_COMPARISONS, comparator)
+    ? CONDITION_COMPARISONS[comparator] : undefined
+  if (comparator !== 'equals' && (!comparison || !comparison.evidence.test(quote))) return
+  if (comparator === 'at_least' || comparator === 'at_most') {
+    const exactTarget = compact(target) + (unitText && !compact(target).includes(compact(unitText)) ? compact(unitText) : '')
+    const numericContext = compact(quote).split(exactTarget)
+    if (numericContext.length !== 2) return
+    const [before, after] = numericContext
+    const adjacent = comparator === 'at_least'
+      ? /(?:≥|>=|최소)$/.test(before) || /^(?:이상)/.test(after)
+      : /(?:≤|<=|최대)$/.test(before) || /^(?:이하|이내)/.test(after)
+    if (!adjacent) return
+  }
+  const shownQualifiers = new Set(Array.from(parts.matchAll(qualifiers), ([part]) => compact(part)))
+  for (const [qualifier] of quote.matchAll(qualifiers)) {
+    if (!shownQualifiers.has(compact(qualifier)) && !comparison?.evidence.test(qualifier)) return
+  }
+  const suffix = [
+    unitText && !compact(target).includes(compact(unitText)) ? unitText : undefined,
+    comparison && !comparison.evidence.test(target) ? comparison.label : undefined,
+  ].filter(Boolean).join(' ')
+  return [
+    `${target}${suffix ? ` ${suffix}` : ''}`,
+    subjectText && supports(subjectText) && !compact(target).includes(compact(subjectText)) ? subjectText : undefined,
+    conditionText,
+    ...exceptions.map((entry) => `예외: ${entry}`),
+  ].filter(Boolean).join('\n')
 }
 
 const ITEM_STATUS_DESCRIPTION: Partial<Record<AnalysisItem['itemStatus'], string>> = {
@@ -143,15 +225,15 @@ export function getEmptyValueText(item: AnalysisItem) {
 
 // AI 0.1.2의 review_reason 열거값과 확장 계약의 incomplete_coverage.
 const REVIEW_REASON_TEXT = {
-  ambiguous_source: '원문의 표현이 여러 뜻으로 해석될 수 있어요.',
-  conflicting_source: '원문의 여러 근거가 서로 다른 내용을 안내해요.',
-  missing_context: '내용을 판단하는 데 필요한 앞뒤 설명이 부족해요.',
-  date_incomplete: '날짜나 시각 정보의 일부가 빠져 있어요.',
-  normalization_uncertain: '원문을 정리된 값으로 바꾸는 과정에 확인이 필요해요.',
-  evidence_insufficient: '정보를 확정하기에 원문 근거가 충분하지 않아요.',
-  cross_document_dependency: '정확한 내용을 확인하려면 관련 문서도 살펴봐야 해요.',
-  exception_complex: '예외나 조건이 복잡해 어떤 경우에 적용되는지 확인해야 해요.',
-  incomplete_coverage: '문서 일부를 확인하지 못해 분석 내용에 빠진 부분이 있을 수 있어요.',
+  ambiguous_source: '원문을 읽고 어떤 뜻인지 확인해 주세요.',
+  conflicting_source: '원문 안내가 서로 달라요. 어느 내용이 적용되는지 확인해 주세요.',
+  missing_context: '원문의 앞뒤 설명을 확인해 주세요.',
+  date_incomplete: '원문에서 빠진 날짜나 시각을 확인해 주세요.',
+  normalization_uncertain: '표시된 내용이 원문과 같은 뜻인지 확인해 주세요.',
+  evidence_insufficient: '이 내용을 뒷받침하는 근거가 원문에 있는지 확인해 주세요.',
+  cross_document_dependency: '함께 안내된 관련 문서도 확인해 주세요.',
+  exception_complex: '조건과 예외 중 어떤 경우가 나에게 적용되는지 확인해 주세요.',
+  incomplete_coverage: '문서 일부를 읽지 못했어요. 놓친 내용이 있는지 확인해 주세요.',
   other: '원문과 분석 결과를 함께 확인해 주세요.',
 } as const
 
@@ -159,9 +241,6 @@ const REVIEW_REASON_FALLBACK = '원문과 분석 결과를 함께 확인해 주�
 
 export function getReviewExplanation(item: AnalysisItem): string[] {
   if (!item.reviewRequired) return []
-  const note = item.reviewNote
-  if (note?.trim()) return [note]
-
   const reasons = (item.reviewReasons ?? []).map((reason) =>
     Object.hasOwn(REVIEW_REASON_TEXT, reason)
       ? REVIEW_REASON_TEXT[reason as keyof typeof REVIEW_REASON_TEXT]

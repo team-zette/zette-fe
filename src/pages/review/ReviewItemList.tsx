@@ -2,6 +2,9 @@ import { FilterChip } from '@/components/ui'
 import { ChevronDown } from 'lucide-react'
 import type { AnalysisFieldKey } from '@/types/analysis'
 import { ReviewRow } from './ReviewRow'
+import { ReviewDocumentGroup } from './ReviewDocumentGroup'
+import { groupReviewDocuments } from './reviewDocuments'
+import { summarizedSchedule } from './reviewScheduleSummary'
 import {
   FIELD_LABEL,
   FIELD_ORDER,
@@ -54,6 +57,12 @@ export function ReviewItemList({
     ).length,
     items: items.filter((item) => item.field === field),
   }))
+  const renderDocumentRow = (item: ReviewItem, legacy = false, commonDocumentCondition?: string) => (
+    <ReviewRow key={item.itemId} item={item} selected={item.itemId === selectedId}
+      pending={pendingIds.has(item.itemId)} documentLayout={!legacy} commonDocumentCondition={commonDocumentCondition}
+      onSelect={() => onSelect(item)} onEdit={() => onEdit(item)} onConfirm={() => onConfirm(item)}
+      onExclude={() => onExclude(item)} onRevert={() => onRevert(item)} />
+  )
 
   return (
     <div
@@ -92,6 +101,8 @@ export function ReviewItemList({
       <div className="divide-y divide-line border-y border-line">
         {sections.map((section) => {
           const isOpen = openedFields.has(section.field)
+          const coincidentDeadlines = section.field === 'finalDeadlines' &&
+            summarizedSchedule(allItems.filter((item) => item.field === section.field && !item.excluded), 'deadline')?.sharedValue
           return (
             <section key={section.field}>
               <h2>
@@ -113,12 +124,22 @@ export function ReviewItemList({
                 </button>
               </h2>
               <div id={`review-${section.field}`} hidden={!isOpen}>
+                {isOpen && coincidentDeadlines && (
+                  <p className="mb-2 type-body-13 text-ink-2">
+                    마감일이 같은 항목이 있어요. 같은 신청 건인지 원문을 확인하고, 중복이면 필요 없는 항목을 제외해 주세요.
+                  </p>
+                )}
                 {isOpen &&
                   (section.items.length === 0 ? (
                     <p className="px-1 pb-4 type-body-14 text-ink-2">해당하는 항목이 없어요.</p>
                   ) : (
                     <ul className="mb-3 divide-y divide-line rounded-xl bg-surface">
-                      {section.items.map((item) => (
+                      {section.field === 'requiredDocuments'
+                        ? groupReviewDocuments(section.items, allItems.filter((item) => item.field === section.field))
+                          .map((entry) => 'group' in entry
+                            ? <ReviewDocumentGroup key={`documents-${entry.group.id}`} group={entry.group} renderRow={renderDocumentRow} />
+                            : renderDocumentRow(entry.item, entry.legacy))
+                        : section.items.map((item) => (
                         <ReviewRow
                           key={item.itemId}
                           item={item}
@@ -130,7 +151,7 @@ export function ReviewItemList({
                           onExclude={() => onExclude(item)}
                           onRevert={() => onRevert(item)}
                         />
-                      ))}
+                        ))}
                     </ul>
                   ))}
               </div>
